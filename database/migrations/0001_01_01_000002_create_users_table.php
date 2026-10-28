@@ -13,12 +13,18 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
-            $table->string('email')->unique();
+            $table->foreignId('role_id')->constrained('roles')->onDelete('restrict');
+            $table->foreignId('member_id')->nullable()->constrained('members')->onDelete('set null');
+            $table->string('name', 150);
+            $table->string('email', 150)->unique();
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
+            $table->string('password', 255);
+            $table->boolean('is_active')->default(true)->index();
             $table->rememberToken();
             $table->timestamps();
+
+            // Sesuai requirement: 1 member hanya boleh punya 1 user account (nullable unique index)
+            $table->unique('member_id');
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

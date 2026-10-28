@@ -36,10 +36,17 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
+        $memberRoleId = \App\Models\Role::firstOrCreate(
+            ['name' => 'MEMBER'],
+            ['display_name' => 'Member Titip Jual', 'description' => 'Member Titip Jual']
+        )->id;
+
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'role_id' => $memberRoleId,
+            'is_active' => true,
         ]);
 
         event(new Registered($user));
