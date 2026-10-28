@@ -16,6 +16,41 @@ class MemberDailyEarning extends Model
     public const STATUS_BELUM_DIBAYAR = 'BELUM_DIBAYAR';
     public const STATUS_SUDAH_DIBAYAR = 'SUDAH_DIBAYAR';
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $model) {
+            if ($model->getOriginal('payment_status') === self::STATUS_SUDAH_DIBAYAR) {
+                $immutableFields = [
+                    'member_id',
+                    'daily_sales_id',
+                    'shipping_tariff_id',
+                    'total_qty',
+                    'gross_earning',
+                    'shipping_fee',
+                    'net_earning',
+                    'payment_status',
+                ];
+
+                if ($model->isDirty($immutableFields)) {
+                    throw new \App\Exceptions\ImmutableEarningException($model->id, 'perubahan data finansial atau status dilarang');
+                }
+            }
+        });
+
+        static::deleting(function (self $model) {
+            if ($model->payment_status === self::STATUS_SUDAH_DIBAYAR || $model->getOriginal('payment_status') === self::STATUS_SUDAH_DIBAYAR) {
+                throw new \App\Exceptions\ImmutableEarningException($model->id, 'penghapusan data tagihan yang sudah dibayar dilarang');
+            }
+        });
+    }
+
+    public function assertModifiable(): void
+    {
+        if ($this->payment_status === self::STATUS_SUDAH_DIBAYAR) {
+            throw new \App\Exceptions\ImmutableEarningException($this->id);
+        }
+    }
+
     protected $fillable = [
         'member_id',
         'daily_sales_id',

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exceptions\IllegalReturnStatusException;
+use App\Exceptions\ImmutableEarningException;
 use App\Exceptions\InsufficientStockException;
 use App\Exceptions\InvalidPaymentException;
 use App\Exceptions\OutOfTariffRangeException;
@@ -954,5 +955,330 @@ class DatabaseSchemaAndIntegrityTest extends TestCase
         $this->assertEquals($initialRolesCount, Role::count());
         $this->assertEquals($initialTariffsCount, ShippingTariff::count());
         $this->assertEquals($initialUsersCount, User::count());
+    }
+
+    // 35. Bagian A: Paid earning cannot be modified (throws ImmutableEarningException)
+    public function test_paid_earning_cannot_be_modified_or_updated(): void
+    {
+        $setup = $this->createSampleConsignment(30);
+        $member = $setup['member'];
+        $lapak = $setup['lapak'];
+        $user = $setup['user'];
+
+        $ds = DailySale::create(['sale_date' => '2026-10-28', 'lapak_id' => $lapak->id, 'recorded_by_user_id' => $user->id]);
+        $earning = MemberDailyEarning::create([
+            'member_id' => $member->id,
+            'daily_sales_id' => $ds->id,
+            'total_qty' => 10,
+            'gross_earning' => 100000,
+            'shipping_fee' => 0,
+            'net_earning' => 100000,
+            'payment_status' => MemberDailyEarning::STATUS_SUDAH_DIBAYAR,
+            'calculated_at' => now(),
+        ]);
+
+        $this->expectException(ImmutableEarningException::class);
+        $earning->update(['net_earning' => 50000.00]);
+    }
+
+    // 36. Bagian A: Paid earning cannot be deleted
+    public function test_paid_earning_cannot_be_deleted(): void
+    {
+        $setup = $this->createSampleConsignment(30);
+        $member = $setup['member'];
+        $lapak = $setup['lapak'];
+        $user = $setup['user'];
+
+        $ds = DailySale::create(['sale_date' => '2026-10-28', 'lapak_id' => $lapak->id, 'recorded_by_user_id' => $user->id]);
+        $earning = MemberDailyEarning::create([
+            'member_id' => $member->id,
+            'daily_sales_id' => $ds->id,
+            'total_qty' => 10,
+            'gross_earning' => 100000,
+            'shipping_fee' => 0,
+            'net_earning' => 100000,
+            'payment_status' => MemberDailyEarning::STATUS_SUDAH_DIBAYAR,
+            'calculated_at' => now(),
+        ]);
+
+        $this->expectException(ImmutableEarningException::class);
+        $earning->delete();
+    }
+
+    // 37. Bagian A: Unpaid earning can legitimately transition to paid
+    public function test_unpaid_earning_can_transition_to_paid_without_exception(): void
+    {
+        $setup = $this->createSampleConsignment(30);
+        $member = $setup['member'];
+        $lapak = $setup['lapak'];
+        $user = $setup['user'];
+
+        $ds = DailySale::create(['sale_date' => '2026-10-28', 'lapak_id' => $lapak->id, 'recorded_by_user_id' => $user->id]);
+        $earning = MemberDailyEarning::create([
+            'member_id' => $member->id,
+            'daily_sales_id' => $ds->id,
+            'total_qty' => 10,
+            'gross_earning' => 100000,
+            'shipping_fee' => 0,
+            'net_earning' => 100000,
+            'payment_status' => MemberDailyEarning::STATUS_BELUM_DIBAYAR,
+            'calculated_at' => now(),
+        ]);
+
+        $earning->update(['payment_status' => MemberDailyEarning::STATUS_SUDAH_DIBAYAR]);
+        $this->assertEquals(MemberDailyEarning::STATUS_SUDAH_DIBAYAR, $earning->fresh()->payment_status);
+    }
+
+    // 38. Bagian B: Pricing service rejects zero member price
+    public function test_pricing_service_rejects_zero_member_price(): void
+    {
+        $member = Member::first();
+        $product = Product::create([
+            'member_id' => $member->id,
+            'product_code' => 'PRD-ZERO-MBR',
+            'product_name' => 'Produk Nol',
+            'member_price' => 0.00,
+            'default_owner_fee' => 2000.00,
+            'is_active' => true,
+        ]);
+
+        $pricingService = new PricingService();
+
+        $this->expectException(InvalidArgumentException::class);
+        $pricingService->calculateDailySaleDetail($product, 5, 0);
+    }
+
+    // 39. Bagian B: Pricing service rejects negative owner fee
+    public function test_pricing_service_rejects_negative_owner_fee(): void
+    {
+        $member = Member::first();
+        $product = Product::create([
+            'member_id' => $member->id,
+            'product_code' => 'PRD-NEG-FEE',
+            'product_name' => 'Produk Fee Negatif',
+            'member_price' => 15000.00,
+            'default_owner_fee' => -1000.00,
+            'is_active' => true,
+        ]);
+
+        $pricingService = new PricingService();
+
+        $this->expectException(InvalidArgumentException::class);
+        $pricingService->calculateDailySaleDetail($product, 5, 0);
+    }
+
+    // 40. Bagian B: Zero promo qty produces null promo_rule_id and zero promo snapshots
+    public function test_pricing_service_zero_promo_qty_produces_null_rule_and_zero_snapshots(): void
+    {
+        $member = Member::first();
+        $product = Product::create([
+            'member_id' => $member->id,
+            'product_code' => 'PRD-ZERO-PRM-QTY',
+            'product_name' => 'Produk Tanpa Promo',
+            'member_price' => 12000.00,
+            'default_owner_fee' => 2000.00,
+            'is_active' => true,
+        ]);
+
+        $pricingService = new PricingService();
+        $detail = $pricingService->calculateDailySaleDetail($product, 10, 0);
+
+        $this->assertNull($detail['promo_rule_id']);
+        $this->assertEquals(0.00, $detail['promo_member_price_snapshot']);
+        $this->assertEquals(0.00, $detail['promo_owner_fee_snapshot']);
+        $this->assertEquals(0.00, $detail['promo_selling_price_snapshot']);
+        $this->assertEquals(120000.00, $detail['subtotal_member']);
+        $this->assertEquals(20000.00, $detail['subtotal_lapak']);
+    }
+
+    // 41. Bagian B: Positive promo qty requires promo rule
+    public function test_pricing_service_positive_promo_qty_requires_active_promo_rule(): void
+    {
+        $member = Member::first();
+        $product = Product::create([
+            'member_id' => $member->id,
+            'product_code' => 'PRD-REQ-PRM-RULE',
+            'product_name' => 'Produk Butuh Rule',
+            'member_price' => 12000.00,
+            'default_owner_fee' => 2000.00,
+            'is_active' => true,
+        ]);
+
+        $pricingService = new PricingService();
+
+        $this->expectException(InvalidArgumentException::class);
+        $pricingService->calculateDailySaleDetail($product, 5, 5, null);
+    }
+
+    // 42. Bagian B: Positive promo qty rejects inactive promo rule
+    public function test_pricing_service_positive_promo_qty_rejects_inactive_promo_rule(): void
+    {
+        $member = Member::first();
+        $product = Product::create([
+            'member_id' => $member->id,
+            'product_code' => 'PRD-INACTIVE-PRM',
+            'product_name' => 'Produk Promo Nonaktif',
+            'member_price' => 12000.00,
+            'default_owner_fee' => 2000.00,
+            'is_active' => true,
+        ]);
+
+        $rule = PromoRule::create([
+            'rule_name' => 'Promo Mati',
+            'member_reduction' => 500,
+            'owner_fee_reduction' => 500,
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-12-31',
+            'is_active' => false,
+        ]);
+
+        $pricingService = new PricingService();
+
+        $this->expectException(InvalidArgumentException::class);
+        $pricingService->calculateDailySaleDetail($product, 5, 5, $rule);
+    }
+
+    // 43. Bagian B: Positive promo qty rejects out-of-date promo rule
+    public function test_pricing_service_positive_promo_qty_rejects_out_of_date_promo(): void
+    {
+        $member = Member::first();
+        $product = Product::create([
+            'member_id' => $member->id,
+            'product_code' => 'PRD-OUTOFDATE-PRM',
+            'product_name' => 'Produk Promo Lewat Waktu',
+            'member_price' => 12000.00,
+            'default_owner_fee' => 2000.00,
+            'is_active' => true,
+        ]);
+
+        $rule = PromoRule::create([
+            'rule_name' => 'Promo Kadaluarsa',
+            'member_reduction' => 500,
+            'owner_fee_reduction' => 500,
+            'start_date' => '2026-01-01',
+            'end_date' => '2026-06-30',
+            'is_active' => true,
+        ]);
+
+        $pricingService = new PricingService();
+
+        $this->expectException(InvalidArgumentException::class);
+        $pricingService->calculateDailySaleDetail($product, 5, 5, $rule, '2026-10-28');
+    }
+
+    // 44. Bagian C: Shipping service ignores inactive tariffs
+    public function test_shipping_service_ignores_inactive_tariffs(): void
+    {
+        // Nonaktifkan semua tarif 1-10
+        ShippingTariff::where('min_qty', 1)->where('max_qty', 10)->update(['is_active' => false]);
+
+        $lapak = Lapak::create(['lapak_name' => 'Lapak Ongkir Uji', 'use_shipping' => true, 'is_active' => true]);
+        $service = new ShippingService();
+
+        // Tidak boleh mengambil tarif nonaktif sebagai fallback
+        $this->expectException(OutOfTariffRangeException::class);
+        $service->calculateFee($lapak, 5);
+    }
+
+    // 45. Bagian C: Shipping service detects and rejects ambiguous overlapping active tariffs
+    public function test_shipping_service_detects_and_rejects_ambiguous_overlapping_active_tariffs(): void
+    {
+        // Buat tarif kedua yang bertabrakan dengan tier 1-10
+        ShippingTariff::create([
+            'min_qty' => 1,
+            'max_qty' => 10,
+            'shipping_fee' => 7500.00,
+            'is_active' => true,
+        ]);
+
+        $lapak = Lapak::create(['lapak_name' => 'Lapak Ongkir Ambigu', 'use_shipping' => true, 'is_active' => true]);
+        $service = new ShippingService();
+
+        $this->expectException(InvalidArgumentException::class);
+        $service->calculateFee($lapak, 5);
+    }
+
+    // 46. Bagian C: Shipping service respects tariff effective date range
+    public function test_shipping_service_respects_tariff_effective_date_range(): void
+    {
+        // Update tarif 1-10 menjadi berlaku hanya di masa depan
+        ShippingTariff::where('min_qty', 1)->where('max_qty', 10)->update([
+            'start_date' => '2026-11-01',
+            'end_date' => '2026-11-30',
+            'is_active' => true,
+        ]);
+
+        $lapak = Lapak::create(['lapak_name' => 'Lapak Ongkir Tanggal', 'use_shipping' => true, 'is_active' => true]);
+        $service = new ShippingService();
+
+        // Transaksi tanggal 2026-10-28 harus menolak karena di luar tanggal berlaku
+        $this->expectException(OutOfTariffRangeException::class);
+        $service->calculateFee($lapak, 5, '2026-10-28');
+    }
+
+    // 47. Bagian D: Batch payment rolls back completely on midway failure
+    public function test_payment_batch_rolls_back_completely_on_midway_failure(): void
+    {
+        $setup = $this->createSampleConsignment(50);
+        $member = $setup['member'];
+        $lapak = $setup['lapak'];
+        $user = $setup['user'];
+
+        $ds1 = DailySale::create(['sale_date' => '2026-10-26', 'lapak_id' => $lapak->id, 'recorded_by_user_id' => $user->id]);
+        $ds2 = DailySale::create(['sale_date' => '2026-10-27', 'lapak_id' => $lapak->id, 'recorded_by_user_id' => $user->id]);
+        $ds3 = DailySale::create(['sale_date' => '2026-10-28', 'lapak_id' => $lapak->id, 'recorded_by_user_id' => $user->id]);
+
+        $e1 = MemberDailyEarning::create([
+            'member_id' => $member->id,
+            'daily_sales_id' => $ds1->id,
+            'total_qty' => 10,
+            'gross_earning' => 100000,
+            'shipping_fee' => 0,
+            'net_earning' => 100000,
+            'payment_status' => MemberDailyEarning::STATUS_BELUM_DIBAYAR,
+            'calculated_at' => now(),
+        ]);
+
+        $e2 = MemberDailyEarning::create([
+            'member_id' => $member->id,
+            'daily_sales_id' => $ds2->id,
+            'total_qty' => 10,
+            'gross_earning' => 100000,
+            'shipping_fee' => 0,
+            'net_earning' => 100000,
+            // Buat e2 SUDAH_DIBAYAR agar memicu validasi error di loop PaymentService
+            'payment_status' => MemberDailyEarning::STATUS_SUDAH_DIBAYAR,
+            'calculated_at' => now(),
+        ]);
+
+        $e3 = MemberDailyEarning::create([
+            'member_id' => $member->id,
+            'daily_sales_id' => $ds3->id,
+            'total_qty' => 10,
+            'gross_earning' => 100000,
+            'shipping_fee' => 0,
+            'net_earning' => 100000,
+            'payment_status' => MemberDailyEarning::STATUS_BELUM_DIBAYAR,
+            'calculated_at' => now(),
+        ]);
+
+        $initialPaymentCount = Payment::count();
+        $initialPaymentDetailCount = PaymentDetail::count();
+
+        $paymentService = new PaymentService();
+
+        try {
+            $paymentService->processPayment($user->id, $member->id, [$e1->id, $e2->id, $e3->id], '2026-10-28');
+            $this->fail("Eksekusi batch seharusnya gagal karena e2 sudah berstatus SUDAH_DIBAYAR.");
+        } catch (InvalidPaymentException $e) {
+            // Verifikasi rollback penuh secara deterministik:
+            // 1. Tidak ada header pembayaran yang dibuat
+            $this->assertEquals($initialPaymentCount, Payment::count());
+            // 2. Tidak ada detail pembayaran yang tersimpan
+            $this->assertEquals($initialPaymentDetailCount, PaymentDetail::count());
+            // 3. Status e1 dan e3 tetap BELUM_DIBAYAR (tidak ada mutasi parsial)
+            $this->assertEquals(MemberDailyEarning::STATUS_BELUM_DIBAYAR, $e1->fresh()->payment_status);
+            $this->assertEquals(MemberDailyEarning::STATUS_BELUM_DIBAYAR, $e3->fresh()->payment_status);
+        }
     }
 }
