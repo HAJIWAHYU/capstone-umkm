@@ -3,6 +3,8 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -101,5 +103,48 @@ class User extends Authenticatable
         }
 
         return in_array($this->role?->name, $roles, true);
+    }
+
+    /**
+     * Memeriksa apakah user (khususnya ADMIN_LAPAK) memiliki penugasan lapak yang aktif pada tanggal tertentu.
+     */
+    public function hasActiveLapakAssignment(int|Lapak $lapak, CarbonInterface|string|null $date = null): bool
+    {
+        if (! $this->isAdminLapak()) {
+            return false;
+        }
+
+        $lapakId = $lapak instanceof Lapak ? $lapak->id : $lapak;
+        $checkDate = $date !== null
+            ? (is_string($date) ? Carbon::parse($date)->toDateString() : $date->toDateString())
+            : Carbon::today()->toDateString();
+
+        return $this->userLapaks()
+            ->where('lapak_id', $lapakId)
+            ->where('is_active', true)
+            ->whereDate('start_date', '<=', $checkDate)
+            ->where(function ($query) use ($checkDate) {
+                $query->whereNull('end_date')
+                    ->orWhereDate('end_date', '>=', $checkDate);
+            })
+            ->exists();
+    }
+
+    /**
+     * Mengambil daftar penugasan lapak aktif untuk user ini pada tanggal tertentu.
+     */
+    public function getActiveAssignedLapaks(CarbonInterface|string|null $date = null)
+    {
+        $checkDate = $date !== null
+            ? (is_string($date) ? Carbon::parse($date)->toDateString() : $date->toDateString())
+            : Carbon::today()->toDateString();
+
+        return $this->lapaks()
+            ->where('user_lapaks.is_active', true)
+            ->whereDate('user_lapaks.start_date', '<=', $checkDate)
+            ->where(function ($query) use ($checkDate) {
+                $query->whereNull('user_lapaks.end_date')
+                    ->orWhereDate('user_lapaks.end_date', '>=', $checkDate);
+            });
     }
 }

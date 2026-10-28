@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\Lapak;
+use App\Models\Member;
+use App\Policies\LapakPolicy;
+use App\Policies\MemberPolicy;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::policy(Lapak::class, LapakPolicy::class);
+        Gate::policy(Member::class, MemberPolicy::class);
     }
 }

@@ -6,20 +6,49 @@
                 <!-- Logo -->
                 <div class="shrink-0 flex items-center">
                     <a href="{{ route('dashboard') }}">
-                        <x-application-logo class="block h-9 w-auto fill-current text-gray-800 dark:text-gray-200" />
+                        <x-application-logo class="block h-9 w-auto fill-current text-indigo-600 dark:text-indigo-400" />
                     </a>
                 </div>
 
-                <!-- Navigation Links -->
-                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
-                        {{ __('Dashboard') }}
-                    </x-nav-link>
+                <!-- Navigation Links Berdasarkan Role -->
+                <div class="hidden space-x-6 sm:-my-px sm:ms-10 sm:flex items-center">
+                    @if(Auth::user()->isOwner())
+                        <x-nav-link :href="route('owner.dashboard')" :active="request()->routeIs('owner.dashboard')">
+                            {{ __('Dashboard Owner') }}
+                        </x-nav-link>
+                    @elseif(Auth::user()->isAdminBase())
+                        <x-nav-link :href="route('admin-base.dashboard')" :active="request()->routeIs('admin-base.dashboard')">
+                            {{ __('Dashboard Admin Base') }}
+                        </x-nav-link>
+                    @elseif(Auth::user()->isAdminLapak())
+                        <x-nav-link :href="route('admin-lapak.dashboard')" :active="request()->routeIs('admin-lapak.dashboard')">
+                            {{ __('Dashboard Admin Lapak') }}
+                        </x-nav-link>
+                    @elseif(Auth::user()->isMember())
+                        <x-nav-link :href="route('member.dashboard')" :active="request()->routeIs('member.dashboard')">
+                            {{ __('Dashboard Mitra Member') }}
+                        </x-nav-link>
+                    @else
+                        <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
+                            {{ __('Dashboard') }}
+                        </x-nav-link>
+                    @endif
                 </div>
             </div>
 
             <!-- Settings Dropdown -->
             <div class="hidden sm:flex sm:items-center sm:ms-6">
+                <!-- Role Badge Indicator -->
+                <span class="me-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase
+                    @if(Auth::user()->isOwner()) bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-700
+                    @elseif(Auth::user()->isAdminBase()) bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 border border-blue-200 dark:border-blue-700
+                    @elseif(Auth::user()->isAdminLapak()) bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-200 dark:border-amber-700
+                    @elseif(Auth::user()->isMember()) bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700
+                    @else bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300
+                    @endif">
+                    {{ Auth::user()->role?->name ?? 'PENGGUNA' }}
+                </span>
+
                 <x-dropdown align="right" width="48">
                     <x-slot name="trigger">
                         <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none transition ease-in-out duration-150">
@@ -67,16 +96,45 @@
     <!-- Responsive Navigation Menu -->
     <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
         <div class="pt-2 pb-3 space-y-1">
-            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
-                {{ __('Dashboard') }}
-            </x-responsive-nav-link>
+            @if(Auth::user()->isOwner())
+                <x-responsive-nav-link :href="route('owner.dashboard')" :active="request()->routeIs('owner.dashboard')">
+                    {{ __('Dashboard Owner') }}
+                </x-responsive-nav-link>
+            @elseif(Auth::user()->isAdminBase())
+                <x-responsive-nav-link :href="route('admin-base.dashboard')" :active="request()->routeIs('admin-base.dashboard')">
+                    {{ __('Dashboard Admin Base') }}
+                </x-responsive-nav-link>
+            @elseif(Auth::user()->isAdminLapak())
+                <x-responsive-nav-link :href="route('admin-lapak.dashboard')" :active="request()->routeIs('admin-lapak.dashboard')">
+                    {{ __('Dashboard Admin Lapak') }}
+                </x-responsive-nav-link>
+            @elseif(Auth::user()->isMember())
+                <x-responsive-nav-link :href="route('member.dashboard')" :active="request()->routeIs('member.dashboard')">
+                    {{ __('Dashboard Mitra Member') }}
+                </x-responsive-nav-link>
+            @else
+                <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
+                    {{ __('Dashboard') }}
+                </x-responsive-nav-link>
+            @endif
         </div>
 
         <!-- Responsive Settings Options -->
         <div class="pt-4 pb-1 border-t border-gray-200 dark:border-gray-600">
-            <div class="px-4">
-                <div class="font-medium text-base text-gray-800 dark:text-gray-200">{{ Auth::user()->name }}</div>
-                <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+            <div class="px-4 flex items-center justify-between">
+                <div>
+                    <div class="font-medium text-base text-gray-800 dark:text-gray-200">{{ Auth::user()->name }}</div>
+                    <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase
+                    @if(Auth::user()->isOwner()) bg-purple-100 text-purple-800
+                    @elseif(Auth::user()->isAdminBase()) bg-blue-100 text-blue-800
+                    @elseif(Auth::user()->isAdminLapak()) bg-amber-100 text-amber-800
+                    @elseif(Auth::user()->isMember()) bg-emerald-100 text-emerald-800
+                    @else bg-gray-100 text-gray-800
+                    @endif">
+                    {{ Auth::user()->role?->name ?? 'PENGGUNA' }}
+                </span>
             </div>
 
             <div class="mt-3 space-y-1">
