@@ -37,8 +37,16 @@ class PaymentService
             $paymentMethod,
             $notes
         ) {
-            // Lock semua record earning untuk mencegah race condition / double payment
-            $earnings = MemberDailyEarning::whereIn('id', $earningIds)
+            $sortedEarningIds = collect($earningIds)
+                ->map(fn($id) => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            // Lock semua record earning dalam urutan ID deterministik untuk mencegah deadlock
+            $earnings = MemberDailyEarning::whereIn('id', $sortedEarningIds)
+                ->orderBy('id', 'asc')
                 ->lockForUpdate()
                 ->get();
 

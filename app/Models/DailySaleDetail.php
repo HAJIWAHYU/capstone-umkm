@@ -59,4 +59,28 @@ class DailySaleDetail extends Model
     {
         return (int) $this->normal_qty + (int) $this->promo_qty;
     }
+
+    public function getTotalSellingPriceAttribute(): float
+    {
+        $normal = $this->normal_qty * (float) $this->normal_selling_price_snapshot;
+        $promo = $this->promo_qty * (float) $this->promo_selling_price_snapshot;
+
+        return round($normal + $promo, 2);
+    }
+
+    public function getTotalMemberPriceAttribute(): float
+    {
+        $normal = $this->normal_qty * (float) $this->normal_member_price_snapshot;
+        $promo = $this->promo_qty * (float) $this->promo_member_price_snapshot;
+
+        return round($normal + $promo, 2);
+    }
+
+    public function getTotalOwnerFeeAttribute(): float
+    {
+        $normal = $this->normal_qty * (float) $this->normal_owner_fee_snapshot;
+        $promo = $this->promo_qty * (float) $this->promo_owner_fee_snapshot;
+
+        return round($normal + $promo, 2);
+    }
 }

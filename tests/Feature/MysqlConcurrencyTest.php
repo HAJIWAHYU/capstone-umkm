@@ -331,4 +331,25 @@ class MysqlConcurrencyTest extends TestCase
         $this->assertSame(MemberDailyEarning::STATUS_SUDAH_DIBAYAR, $earning->fresh()->payment_status, "Status earning harus menjadi SUDAH_DIBAYAR.");
         $this->assertEquals(185000.00, (float) Payment::first()->total_amount, "Total amount payment harus sama dengan net earning.");
     }
+
+    protected function tearDown(): void
+    {
+        if (DB::connection()->getDriverName() === 'mysql' && DB::connection()->getDatabaseName() === 'capstone_umkm_testing') {
+            DB::statement('SET FOREIGN_KEY_CHECKS=0');
+            PaymentDetail::truncate();
+            Payment::truncate();
+            MemberDailyEarning::truncate();
+            DailySaleDetail::truncate();
+            DailySale::truncate();
+            ConsignmentDetail::truncate();
+            Consignment::truncate();
+            Product::truncate();
+            Lapak::truncate();
+            Member::truncate();
+            User::truncate();
+            DB::statement('SET FOREIGN_KEY_CHECKS=1');
+        }
+
+        parent::tearDown();
+    }
 }

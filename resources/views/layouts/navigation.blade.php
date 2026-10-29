@@ -14,23 +14,79 @@
                 <div class="hidden space-x-6 sm:-my-px sm:ms-10 sm:flex items-center">
                     @if(Auth::user()->isOwner())
                         <x-nav-link :href="route('owner.dashboard')" :active="request()->routeIs('owner.dashboard')">
-                            {{ __('Dashboard Owner') }}
+                            {{ __('Dashboard') }}
                         </x-nav-link>
                     @elseif(Auth::user()->isAdminBase())
                         <x-nav-link :href="route('admin-base.dashboard')" :active="request()->routeIs('admin-base.dashboard')">
-                            {{ __('Dashboard Admin Base') }}
+                            {{ __('Dashboard') }}
                         </x-nav-link>
                     @elseif(Auth::user()->isAdminLapak())
                         <x-nav-link :href="route('admin-lapak.dashboard')" :active="request()->routeIs('admin-lapak.dashboard')">
-                            {{ __('Dashboard Admin Lapak') }}
+                            {{ __('Dashboard') }}
                         </x-nav-link>
                     @elseif(Auth::user()->isMember())
                         <x-nav-link :href="route('member.dashboard')" :active="request()->routeIs('member.dashboard')">
-                            {{ __('Dashboard Mitra Member') }}
+                            {{ __('Dashboard') }}
                         </x-nav-link>
                     @else
                         <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                             {{ __('Dashboard') }}
+                        </x-nav-link>
+                    @endif
+
+                    @if(Auth::user()->isOwner() || Auth::user()->isAdminBase())
+                        <x-nav-link :href="route('members.index')" :active="request()->routeIs('members.*')">
+                            {{ __('Anggota') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('products.index')" :active="request()->routeIs('products.*')">
+                            {{ __('Produk') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('consignments.index')" :active="request()->routeIs('consignments.*')">
+                            {{ __('Konsinyasi') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('daily-sales.index')" :active="request()->routeIs('daily-sales.*')">
+                            {{ __('Penjualan Lapak') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('returns.index')" :active="request()->routeIs('returns.*')">
+                            {{ __('Retur Lapak') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('member-daily-earnings.index')" :active="request()->routeIs('member-daily-earnings.*')">
+                            {{ __('Pendapatan Member') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('settlements.index')" :active="request()->routeIs('settlements.*')">
+                            {{ __('Settlement') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('payments.index')" :active="request()->routeIs('payments.*')">
+                            {{ __('Riwayat Pembayaran') }}
+                        </x-nav-link>
+                    @elseif(Auth::user()->isAdminLapak())
+                        <x-nav-link :href="route('daily-sales.index')" :active="request()->routeIs('daily-sales.*')">
+                            {{ __('Penjualan Kasir') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('returns.index')" :active="request()->routeIs('returns.*')">
+                            {{ __('Retur ke Base') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('member-daily-earnings.index')" :active="request()->routeIs('member-daily-earnings.*')">
+                            {{ __('Pendapatan Member') }}
+                        </x-nav-link>
+                    @elseif(Auth::user()->isMember())
+                        <x-nav-link :href="route('products.index')" :active="request()->routeIs('products.*')">
+                            {{ __('Produk Saya') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('consignments.index')" :active="request()->routeIs('consignments.*')">
+                            {{ __('Titipan Saya') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('daily-sales.index')" :active="request()->routeIs('daily-sales.*')">
+                            {{ __('Penjualan Produk Saya') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('returns.index')" :active="request()->routeIs('returns.*')">
+                            {{ __('Retur Produk Saya') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('member-daily-earnings.index')" :active="request()->routeIs('member-daily-earnings.*')">
+                            {{ __('Pendapatan Saya') }}
+                        </x-nav-link>
+                        <x-nav-link :href="route('payments.index')" :active="request()->routeIs('payments.*')">
+                            {{ __('Bukti Pembayaran') }}
                         </x-nav-link>
                     @endif
                 </div>
@@ -115,6 +171,62 @@
             @else
                 <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                     {{ __('Dashboard') }}
+                </x-responsive-nav-link>
+            @endif
+
+            @if(Auth::user()->isOwner() || Auth::user()->isAdminBase())
+                <x-responsive-nav-link :href="route('members.index')" :active="request()->routeIs('members.*')">
+                    {{ __('Master Anggota') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('products.index')" :active="request()->routeIs('products.*')">
+                    {{ __('Master Produk') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('consignments.index')" :active="request()->routeIs('consignments.*')">
+                    {{ __('Penerimaan Konsinyasi') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('daily-sales.index')" :active="request()->routeIs('daily-sales.*')">
+                    {{ __('Penjualan Lapak') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('returns.index')" :active="request()->routeIs('returns.*')">
+                    {{ __('Retur Lapak') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('member-daily-earnings.index')" :active="request()->routeIs('member-daily-earnings.*')">
+                    {{ __('Pendapatan Member') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('settlements.index')" :active="request()->routeIs('settlements.*')">
+                    {{ __('Settlement / Siap Bayar') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('payments.index')" :active="request()->routeIs('payments.*')">
+                    {{ __('Riwayat Pembayaran') }}
+                </x-responsive-nav-link>
+            @elseif(Auth::user()->isAdminLapak())
+                <x-responsive-nav-link :href="route('daily-sales.index')" :active="request()->routeIs('daily-sales.*')">
+                    {{ __('Penjualan Kasir Lapak') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('returns.index')" :active="request()->routeIs('returns.*')">
+                    {{ __('Retur ke Base') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('member-daily-earnings.index')" :active="request()->routeIs('member-daily-earnings.*')">
+                    {{ __('Pendapatan Member') }}
+                </x-responsive-nav-link>
+            @elseif(Auth::user()->isMember())
+                <x-responsive-nav-link :href="route('products.index')" :active="request()->routeIs('products.*')">
+                    {{ __('Katalog Produk Saya') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('consignments.index')" :active="request()->routeIs('consignments.*')">
+                    {{ __('Titipan Barang Saya') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('daily-sales.index')" :active="request()->routeIs('daily-sales.*')">
+                    {{ __('Penjualan Produk Saya') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('returns.index')" :active="request()->routeIs('returns.*')">
+                    {{ __('Retur Produk Saya') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('member-daily-earnings.index')" :active="request()->routeIs('member-daily-earnings.*')">
+                    {{ __('Pendapatan Saya') }}
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('payments.index')" :active="request()->routeIs('payments.*')">
+                    {{ __('Bukti Pembayaran') }}
                 </x-responsive-nav-link>
             @endif
         </div>

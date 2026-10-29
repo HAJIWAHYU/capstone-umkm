@@ -37,11 +37,31 @@ class DailySale extends Model
 
     public function details(): HasMany
     {
-        return $this->hasMany(DailySaleDetail::class);
+        return $this->hasMany(DailySaleDetail::class, 'daily_sales_id');
     }
 
     public function memberDailyEarnings(): HasMany
     {
-        return $this->hasMany(MemberDailyEarning::class);
+        return $this->hasMany(MemberDailyEarning::class, 'daily_sales_id');
+    }
+
+    public function getTotalQuantityAttribute(): int
+    {
+        return (int) $this->details->sum('total_quantity');
+    }
+
+    public function getTotalSellingAmountAttribute(): float
+    {
+        return (float) $this->details->sum('total_selling_price');
+    }
+
+    public function getTotalMemberAmountAttribute(): float
+    {
+        return (float) $this->details->sum('total_member_price');
+    }
+
+    public function getTotalOwnerFeeAmountAttribute(): float
+    {
+        return (float) $this->details->sum('total_owner_fee');
     }
 }

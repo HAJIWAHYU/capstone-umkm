@@ -8,6 +8,14 @@ use App\Models\User;
 class MemberPolicy
 {
     /**
+     * Menentukan apakah user dapat melihat daftar seluruh member.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $user->isOwner() || $user->isAdminBase();
+    }
+
+    /**
      * Menentukan apakah user dapat melihat data/transparansi member tertentu.
      */
     public function view(User $user, Member $member): bool
@@ -24,5 +32,29 @@ class MemberPolicy
 
         // ADMIN_LAPAK tidak memiliki hak akses data personal member
         return false;
+    }
+
+    /**
+     * Menentukan apakah user dapat membuat data member baru.
+     */
+    public function create(User $user): bool
+    {
+        return $user->isOwner() || $user->isAdminBase();
+    }
+
+    /**
+     * Menentukan apakah user dapat memperbarui data member.
+     */
+    public function update(User $user, Member $member): bool
+    {
+        return $user->isOwner() || $user->isAdminBase();
+    }
+
+    /**
+     * Menentukan apakah user dapat menghapus atau menonaktifkan data member.
+     */
+    public function delete(User $user, Member $member): bool
+    {
+        return $user->isOwner() || $user->isAdminBase();
     }
 }

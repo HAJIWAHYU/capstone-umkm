@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreConsignmentRequest;
+use App\Models\Consignment;
+use App\Models\Lapak;
+use App\Models\Member;
+use App\Models\Product;
+use App\Services\ConsignmentService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+use InvalidArgumentException;
+
+class ConsignmentController extends Controller
+{
+    public function __construct(
+        protected ConsignmentService $consignmentService
+    ) {}
+
+    /**
+     * Menampilkan daftar riwayat penerimaan konsinyasi.
+     */
+    public function index(Request $request): View
+    {
+        Gate::authorize('viewAny', Consignment::class);
+
+        $user = $request->user();
+        $query = Consignment::with(['member', 'receivedByUser', 'details.product', 'details.lapak']);
+
+        // Jika user adalah MEMBER, batasi hanya konsinyasi miliknya sendiri
+        if ($user->isMember()) {
+            $query->where('member_id', $user->member_id);
+        }
+
+        // Pencarian berdasarkan nomor konsinyasi atau nama anggota
+        if ($search = $request->input('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('consignment_number', 'LIKE', "%{$search}%")
+                    ->orWhereHas('member', function ($mq) use ($search) {
+                        $mq->where('name', 'LIKE', "%{$search}%")
+                            ->orWhere('member_code', 'LIKE', "%{$search}%");
+                    });
+            });
+        }
+
+        // Filter berdasarkan anggota tertentu (untuk Owner & Admin Base)
+        if (! $user->isMember() && $memberId = $request->input('member_id')) {
+            $query->where('member_id', $memberId);
+        }
+
+        // Filter berdasarkan rentang tanggal
+        if ($dateFrom = $request->input('date_from')) {
+            $query->whereDate('consignment_date', '>=', $dateFrom);
+        }
+        if ($dateTo = $request->input('date_to')) {
+            $query->whereDate('consignment_date', '<=', $dateTo);
+        }
+
+        $consignments = $query->orderByDesc('consignment_date')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        $members = (! $user->isMember())
+            ? Member::orderBy('name')->get()
+            : collect();
+
+        return view('consignments.index', [
+            'consignments' => $consignments,
+            'members' => $members,
+            'search' => $search,
+            'selectedMemberId' => $request->input('member_id'),
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+        ]);
+    }
+
+    /**
+     * Menampilkan formulir pencatatan barang titipan konsinyasi baru oleh Admin Base.
+     */
+    public function create(Request $request): View
+    {
+        Gate::authorize('create', Consignment::class);
+
+        $activeMembers = Member::where('is_active', true)->orderBy('name')->get();
+        $activeLapaks = Lapak::where('is_active', true)->orderBy('lapak_name')->get();
+
+        // Ambil semua produk aktif dikelompokkan berdasarkan member_id untuk dropdown dinamis
+        $activeProducts = Product::where('is_active', true)
+            ->whereHas('member', function ($q) {
+                $q->where('is_active', true);
+            })
+            ->orderBy('product_name')
+            ->get();
+
+        $suggestedNumber = $this->consignmentService->generateUniqueConsignmentNumber(now()->toDateString());
+        $preselectedMemberId = $request->input('member_id');
+
+        return view('consignments.create', [
+            'members' => $activeMembers,
+            'lapaks' => $activeLapaks,
+            'products' => $activeProducts,
+            'suggestedNumber' => $suggestedNumber,
+            'preselectedMemberId' => $preselectedMemberId,
+        ]);
+    }
+
+    /**
+     * Menyimpan batch penerimaan konsinyasi baru beserta detail dan snapshot harga.
+     */
+    public function store(StoreConsignmentRequest $request): RedirectResponse
+    {
+        Gate::authorize('create', Consignment::class);
+
+        try {
+            $consignment = $this->consignmentService->recordConsignment(
+                $request->user(),
+                $request->validated()
+            );
+
+            return redirect()->route('consignments.show', $consignment)->with(
+                'success',
+                "Penerimaan barang konsinyasi '{$consignment->consignment_number}' dari '{$consignment->member->name}' berhasil dicatat dengan aman."
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->withInput()->withErrors([
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Menampilkan detail informasi dan alokasi penerimaan konsinyasi.
+     */
+    public function show(Consignment $consignment): View
+    {
+        Gate::authorize('view', $consignment);
+
+        $consignment->load([
+            'member',
+            'receivedByUser',
+            'details.product',
+            'details.lapak',
+        ]);
+
+        $totalUnits = $consignment->details->sum('quantity');
+        $totalSellingValue = $consignment->details->sum(function ($d) {
+            return $d->quantity * (float) $d->selling_price_snapshot;
+        });
+        $totalMemberValue = $consignment->details->sum(function ($d) {
+            return $d->quantity * (float) $d->member_price_snapshot;
+        });
+        $totalOwnerFeeValue = $consignment->details->sum(function ($d) {
+            return $d->quantity * (float) $d->owner_fee_snapshot;
+        });
+
+        return view('consignments.show', [
+            'consignment' => $consignment,
+            'totalUnits' => $totalUnits,
+            'totalSellingValue' => $totalSellingValue,
+            'totalMemberValue' => $totalMemberValue,
+            'totalOwnerFeeValue' => $totalOwnerFeeValue,
+        ]);
+    }
+}

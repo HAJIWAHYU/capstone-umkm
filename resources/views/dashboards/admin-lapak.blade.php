@@ -101,9 +101,13 @@
                             {{ __('Mencatat quantity produk titipan yang laku terjual harian (normal maupun promo) dari alokasi konsinyasi yang tersedia di lapak Anda.') }}
                         </p>
                     </div>
-                    <div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-between text-xs text-amber-600 dark:text-amber-400 font-medium">
-                        <span>{{ __('Fase 5') }}</span>
-                        <span>&rarr;</span>
+                    <div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-between text-xs font-semibold">
+                        <a href="{{ route('daily-sales.create') }}" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition">
+                            + {{ __('Catat Penjualan Hari Ini') }}
+                        </a>
+                        <a href="{{ route('daily-sales.index') }}" class="text-amber-600 dark:text-amber-400 hover:underline">
+                            {{ __('Lihat Riwayat') }} &rarr;
+                        </a>
                     </div>
                 </div>
 
@@ -120,9 +124,13 @@
                             {{ __('Mengajukan retur barang sisa/rusak (status DIAJUKAN_LAPAK) untuk dikembalikan ke Gudang Base secara terkontrol.') }}
                         </p>
                     </div>
-                    <div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-between text-xs text-red-600 dark:text-red-400 font-medium">
-                        <span>{{ __('Fase 6') }}</span>
-                        <span>&rarr;</span>
+                    <div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-between text-xs font-semibold">
+                        <a href="{{ route('returns.create') }}" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
+                            + {{ __('Ajukan Retur Baru') }}
+                        </a>
+                        <a href="{{ route('returns.index') }}" class="text-red-600 dark:text-red-400 hover:underline">
+                            {{ __('Lihat Riwayat Retur') }} &rarr;
+                        </a>
                     </div>
                 </div>
             </div>

@@ -46,6 +46,11 @@ class Member extends Model
         return $this->hasMany(MemberDailyEarning::class);
     }
 
+    public function dailyEarnings(): HasMany
+    {
+        return $this->memberDailyEarnings();
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

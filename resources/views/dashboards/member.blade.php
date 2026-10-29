@@ -100,7 +100,7 @@
                 </div>
 
                 <!-- Modul 2 -->
-                <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 flex flex-col justify-between hover:shadow-md transition">
+                <a href="{{ route('member-daily-earnings.index') }}" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 flex flex-col justify-between hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-700 transition">
                     <div>
                         <div class="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-lg mb-4">
                             🚚
@@ -113,10 +113,10 @@
                         </p>
                     </div>
                     <div class="mt-6 pt-4 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-between text-xs text-indigo-600 dark:text-indigo-400 font-medium">
-                        <span>{{ __('Fase 7') }}</span>
-                        <span>&rarr;</span>
+                        <span>{{ __('Fase 5B Aktif') }}</span>
+                        <span>Lihat Pendapatan &rarr;</span>
                     </div>
-                </div>
+                </a>
 
                 <!-- Modul 3 -->
                 <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 flex flex-col justify-between hover:shadow-md transition">

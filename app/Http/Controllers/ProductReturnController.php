@@ -1,0 +1,299 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\IllegalReturnStatusException;
+use App\Exceptions\InsufficientStockException;
+use App\Http\Requests\StoreProductReturnRequest;
+use App\Models\Lapak;
+use App\Models\ProductReturn;
+use App\Services\ReturnService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+use InvalidArgumentException;
+
+class ProductReturnController extends Controller
+{
+    public function __construct(
+        protected ReturnService $returnService
+    ) {}
+
+    /**
+     * Menampilkan daftar retur produk dari lapak ke Base dengan filter dan otorisasi role.
+     */
+    public function index(Request $request): View
+    {
+        Gate::authorize('viewAny', ProductReturn::class);
+
+        $user = $request->user();
+        $query = ProductReturn::with([
+            'lapak',
+            'recordedBy',
+            'details.consignmentDetail.product.member',
+        ]);
+
+        // 1. Scoping Akses Berdasarkan Role (Anti-IDOR)
+        if ($user->isMember()) {
+            // Mitra hanya dapat melihat retur yang memuat produk miliknya
+            $query->whereHas('details.consignmentDetail.product', function ($q) use ($user) {
+                $q->where('member_id', $user->member_id);
+            });
+        } elseif ($user->isAdminLapak()) {
+            // Admin Lapak hanya dapat melihat retur lapak yang ditugaskan kepadanya
+            $assignedLapakIds = $user->userLapaks()->pluck('lapak_id')->all();
+            $query->whereIn('lapak_id', $assignedLapakIds);
+        }
+
+        // 2. Filter Berdasarkan Lapak
+        if ($lapakId = $request->input('lapak_id')) {
+            if ($user->isAdminLapak()) {
+                $assignedLapakIds = $user->userLapaks()->pluck('lapak_id')->all();
+                if (! in_array((int) $lapakId, $assignedLapakIds, true)) {
+                    abort(403, 'Anda tidak berhak mengakses retur barang lapak ini.');
+                }
+            }
+            $query->where('lapak_id', $lapakId);
+        }
+
+        // 3. Filter Berdasarkan Status
+        if ($status = $request->input('status')) {
+            $query->where('status', $status);
+        }
+
+        // 4. Filter Rentang Tanggal
+        if ($dateFrom = $request->input('date_from')) {
+            $query->whereDate('return_date', '>=', $dateFrom);
+        }
+        if ($dateTo = $request->input('date_to')) {
+            $query->whereDate('return_date', '<=', $dateTo);
+        }
+
+        // 5. Pencarian (Nomor retur atau catatan)
+        if ($search = $request->input('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('return_number', 'LIKE', "%{$search}%")
+                    ->orWhere('notes', 'LIKE', "%{$search}%")
+                    ->orWhereHas('lapak', function ($lq) use ($search) {
+                        $lq->where('lapak_name', 'LIKE', "%{$search}%");
+                    });
+            });
+        }
+
+        $returns = $query->orderByDesc('return_date')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        // Daftar lapak untuk filter
+        $availableLapaks = match (true) {
+            $user->isOwner() || $user->isAdminBase() => Lapak::orderBy('lapak_name')->get(),
+            $user->isAdminLapak() => $user->lapaks()->orderBy('lapak_name')->get(),
+            default => collect(),
+        };
+
+        return view('returns.index', [
+            'returns' => $returns,
+            'availableLapaks' => $availableLapaks,
+            'selectedLapakId' => $request->input('lapak_id'),
+            'selectedStatus' => $request->input('status'),
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'search' => $search,
+        ]);
+    }
+
+    /**
+     * Menampilkan formulir pengajuan retur barang untuk Admin Lapak / Base / Owner.
+     */
+    public function create(Request $request): View
+    {
+        Gate::authorize('create', ProductReturn::class);
+
+        $user = $request->user();
+        $returnDate = $request->input('return_date', now()->toDateString());
+
+        // Lapak yang diizinkan untuk dipilih oleh user pada tanggal pengajuan
+        if ($user->isAdminLapak()) {
+            $authorizedLapaks = $user->getActiveAssignedLapaks($returnDate)->get();
+            if ($authorizedLapaks->isEmpty()) {
+                return view('returns.create', [
+                    'authorizedLapaks' => collect(),
+                    'selectedLapak' => null,
+                    'availableConsignments' => collect(),
+                    'returnDate' => $returnDate,
+                    'noAssignment' => true,
+                ]);
+            }
+        } else {
+            $authorizedLapaks = Lapak::where('is_active', true)->orderBy('lapak_name')->get();
+        }
+
+        // Tentukan lapak terpilih
+        $selectedLapakId = (int) $request->input('lapak_id', $authorizedLapaks->first()?->id ?? 0);
+        $selectedLapak = $authorizedLapaks->firstWhere('id', $selectedLapakId) ?? $authorizedLapaks->first();
+
+        $availableConsignments = collect();
+        if ($selectedLapak) {
+            // Ambil alokasi barang konsinyasi di lapak ini dengan stok > 0
+            $availableConsignments = $this->returnService->getAvailableConsignmentsForLapak($selectedLapak->id);
+        }
+
+        return view('returns.create', [
+            'authorizedLapaks' => $authorizedLapaks,
+            'selectedLapak' => $selectedLapak,
+            'availableConsignments' => $availableConsignments,
+            'returnDate' => $returnDate,
+            'noAssignment' => false,
+        ]);
+    }
+
+    /**
+     * Menyimpan pengajuan retur barang baru secara atomik.
+     */
+    public function store(StoreProductReturnRequest $request): RedirectResponse
+    {
+        Gate::authorize('create', ProductReturn::class);
+
+        $data = $request->validated();
+        $user = $request->user();
+
+        // Validasi penugasan lapak untuk Admin Lapak jika tanggal pengajuan berbeda
+        if ($user->isAdminLapak() && ! $user->hasActiveLapakAssignment((int) $data['lapak_id'], $data['return_date'])) {
+            return back()->withInput()->withErrors([
+                'error' => "Anda tidak memiliki penugasan aktif pada lapak ini untuk tanggal {$data['return_date']}.",
+            ]);
+        }
+
+        try {
+            $productReturn = $this->returnService->createReturn(
+                (int) $data['lapak_id'],
+                $user,
+                $data['return_date'],
+                $data['items'],
+                $data['notes'] ?? null
+            );
+
+            return redirect()->route('returns.show', $productReturn)->with(
+                'success',
+                "Pengajuan retur barang '{$productReturn->return_number}' berhasil diajukan ke Base."
+            );
+        } catch (InsufficientStockException $e) {
+            return back()->withInput()->withErrors([
+                'stock_error' => "Gagal mengajukan retur: {$e->getMessage()}",
+            ]);
+        } catch (AuthorizationException $e) {
+            return back()->withInput()->withErrors([
+                'error' => $e->getMessage(),
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return back()->withInput()->withErrors([
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Menampilkan detail informasi retur barang.
+     */
+    public function show(ProductReturn $return): View
+    {
+        Gate::authorize('view', $return);
+
+        $return->load([
+            'lapak',
+            'recordedBy',
+            'details.consignmentDetail.product.member',
+            'details.consignmentDetail.consignment',
+        ]);
+
+        return view('returns.show', [
+            'return' => $return,
+        ]);
+    }
+
+    /**
+     * Menerima barang fisik retur di Base (Status: DITERIMA_BASE).
+     */
+    public function receive(ProductReturn $return): RedirectResponse
+    {
+        Gate::authorize('receive', $return);
+
+        try {
+            $this->returnService->updateStatus(
+                $return->id,
+                ProductReturn::STATUS_DITERIMA_BASE,
+                'Barang fisik telah diterima dan diperiksa awal di Base',
+                request()->user()
+            );
+
+            return redirect()->route('returns.show', $return)->with(
+                'success',
+                "Retur barang '{$return->return_number}' berhasil diterima oleh Base."
+            );
+        } catch (IllegalReturnStatusException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        } catch (AuthorizationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Membatalkan pengajuan retur barang (Status: DIBATALKAN).
+     */
+    public function cancel(Request $request, ProductReturn $return): RedirectResponse
+    {
+        Gate::authorize('cancel', $return);
+
+        $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $reason = $request->input('reason', 'Dibatalkan oleh pihak yang berwenang');
+            $this->returnService->updateStatus(
+                $return->id,
+                ProductReturn::STATUS_DIBATALKAN,
+                $reason,
+                $request->user()
+            );
+
+            return redirect()->route('returns.show', $return)->with(
+                'success',
+                "Pengajuan retur barang '{$return->return_number}' berhasil dibatalkan. Stok tersedia telah dikembalikan secara otomatis."
+            );
+        } catch (IllegalReturnStatusException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        } catch (AuthorizationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Menyelesaikan retur barang setelah pemeriksaan fisik selesai (Status: SELESAI).
+     */
+    public function complete(ProductReturn $return): RedirectResponse
+    {
+        Gate::authorize('complete', $return);
+
+        try {
+            $this->returnService->updateStatus(
+                $return->id,
+                ProductReturn::STATUS_SELESAI,
+                'Pemeriksaan barang lengkap dan retur selesai',
+                request()->user()
+            );
+
+            return redirect()->route('returns.show', $return)->with(
+                'success',
+                "Retur barang '{$return->return_number}' telah diselesaikan."
+            );
+        } catch (IllegalReturnStatusException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        } catch (AuthorizationException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+}
