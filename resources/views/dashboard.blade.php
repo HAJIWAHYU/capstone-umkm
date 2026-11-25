@@ -1,17 +1,14 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Dashboard') }}
-        </h2>
+        <x-page-header title="{{ __('Dashboard') }}" description="{{ __('Selamat datang di UMKM Bersama.') }}" />
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100">
-                    {{ __("You're logged in!") }}
-                </div>
-            </div>
+    <x-card>
+        <div class="flex items-center gap-3">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                <x-icon name="check-circle" class="h-5 w-5" />
+            </span>
+            <p class="text-sm text-gray-700">{{ __('Anda sudah berhasil masuk. Gunakan menu navigasi untuk mulai bekerja.') }}</p>
         </div>
-    </div>
+    </x-card>
 </x-app-layout>

@@ -1,50 +1,43 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="font-bold text-2xl text-gray-800 dark:text-gray-100 leading-tight">
-                    {{ __('Ruang Kerja Lapak: :name', ['name' => $lapak->lapak_name]) }}
-                </h2>
-                <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    {{ __('Informasi otorisasi operasional lapak cabang UMKM.') }}
-                </p>
-            </div>
-            <a href="{{ route('dashboard') }}" class="text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 underline">
-                &larr; {{ __('Kembali ke Dashboard') }}
-            </a>
-        </div>
+        <x-page-header title="{{ __('Lapak: :name', ['name' => $lapak->lapak_name]) }}"
+                       description="{{ __('Informasi cabang penjualan UMKM.') }}"
+                       :back="route('dashboard')" />
     </x-slot>
 
-    <div class="py-8">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 shadow-sm rounded-xl p-6 border border-gray-100 dark:border-gray-700 space-y-4">
-                <div class="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-700">
-                    <div>
-                        <span class="text-xs uppercase font-semibold text-gray-400">{{ __('Nama Lapak Cabang') }}</span>
-                        <h3 class="text-xl font-bold text-gray-900 dark:text-gray-100">{{ $lapak->lapak_name }}</h3>
-                    </div>
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {{ $lapak->is_active ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-red-100 text-red-800' }}">
-                        {{ $lapak->is_active ? 'Status Lapak: Aktif' : 'Status Lapak: Non-Aktif' }}
-                    </span>
+    <div class="max-w-3xl space-y-6">
+        <x-card>
+            <div class="flex items-start gap-4">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
+                    <x-icon name="store" class="h-5 w-5" />
+                </span>
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm text-gray-500">{{ __('Nama Lapak') }}</p>
+                    <h2 class="mt-0.5 text-lg font-semibold text-gray-900">{{ $lapak->lapak_name }}</h2>
                 </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    <div>
-                        <span class="text-xs text-gray-400 block">{{ __('Alamat') }}</span>
-                        <span class="text-gray-700 dark:text-gray-300 font-medium">{{ $lapak->address ?? 'Pusat Distribusi UMKM' }}</span>
-                    </div>
-                    <div>
-                        <span class="text-xs text-gray-400 block">{{ __('Kebijakan Ongkos Kirim') }}</span>
-                        <span class="text-gray-700 dark:text-gray-300 font-medium">
-                            {{ $lapak->use_shipping ? 'Dikenakan Ongkos Kirim (Berdasarkan Tier Kuantitas)' : 'Bebas Ongkir (Rp0)' }}
-                        </span>
-                    </div>
-                </div>
-
-                <div class="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-300 text-xs">
-                    🛡️ {{ __('Otorisasi Server-Side Berhasil: Akses ke lapak ini telah divalidasi sah sesuai penugasan aktif Anda.') }}
-                </div>
+                <x-status-badge :status="$lapak->is_active ? 'AKTIF' : 'NONAKTIF'" />
             </div>
-        </div>
+
+            <dl class="dl mt-4 border-t border-gray-100">
+                <div class="dl-row">
+                    <dt>{{ __('Alamat') }}</dt>
+                    <dd>{{ $lapak->address ?? 'Pusat Distribusi UMKM' }}</dd>
+                </div>
+                <div class="dl-row">
+                    <dt>{{ __('Ongkos Kirim') }}</dt>
+                    <dd>
+                        @if($lapak->use_shipping)
+                            <span class="badge-info">{{ __('Menggunakan Tarif Ongkir') }}</span>
+                        @else
+                            <span class="badge-neutral">{{ __('Bebas Ongkir (Rp 0)') }}</span>
+                        @endif
+                    </dd>
+                </div>
+            </dl>
+        </x-card>
+
+        <x-alert type="success"
+                 title="{{ __('Penugasan Sah') }}"
+                 message="{{ __('Akun Anda memiliki akses resmi untuk mencatat penjualan di lapak ini.') }}" />
     </div>
 </x-app-layout>
