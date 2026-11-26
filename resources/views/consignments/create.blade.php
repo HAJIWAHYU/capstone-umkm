@@ -1,11 +1,12 @@
 <x-app-layout>
     <x-slot name="header">
         <x-page-header title="{{ __('Catat Barang Masuk') }}"
-                       description="{{ __('Catat barang titipan yang diterima di Gudang Base dan bagikan stok ke lapak tujuan.') }}"
+                       description="{{ Auth::user()->isAdminLapak() ? __('Catat barang titipan yang diantar langsung oleh mitra ke lapak Anda.') : __('Catat barang titipan yang diterima di Gudang Base dan bagikan stok ke lapak tujuan.') }}"
                        :back="route('consignments.index')" />
     </x-slot>
 
     @php
+        $defaultLapakId = $lapaks->count() === 1 ? (string) $lapaks->first()->id : '';
         $productsJson = $products->map(function($p) {
             return [
                 'id' => $p->id,
@@ -22,9 +23,10 @@
     <div class="space-y-6"
          x-data="{
              selectedMemberId: '{{ old('member_id', $preselectedMemberId ?? '') }}',
+             defaultLapakId: '{{ $defaultLapakId }}',
              allProducts: {{ json_encode($productsJson) }},
              items: [
-                 { product_id: '', lapak_id: '', quantity: 1 }
+                 { product_id: '', lapak_id: '{{ $defaultLapakId }}', quantity: 1 }
              ],
              get availableProducts() {
                  if (!this.selectedMemberId) return [];
@@ -37,7 +39,7 @@
                  });
              },
              addItem() {
-                 this.items.push({ product_id: '', lapak_id: '', quantity: 1 });
+                 this.items.push({ product_id: '', lapak_id: this.defaultLapakId, quantity: 1 });
              },
              removeItem(index) {
                  if (this.items.length > 1) {

@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\InsufficientStockException;
 use App\Http\Requests\StoreDailySaleRequest;
+use App\Models\ConsignmentDetail;
 use App\Models\DailySale;
 use App\Models\Lapak;
+use App\Models\ProductReturn;
+use App\Models\ProductReturnDetail;
 use App\Services\DailySaleService;
+use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +22,8 @@ use InvalidArgumentException;
 class DailySaleController extends Controller
 {
     public function __construct(
-        protected DailySaleService $dailySaleService
+        protected DailySaleService $dailySaleService,
+        protected StockService $stockService
     ) {}
 
     /**
@@ -78,6 +83,48 @@ class DailySaleController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        // Hitung retur dan sisa stok aktual untuk setiap rekap di lapak tersebut
+        // (mencakup seluruh batch konsinyasi di lapak tsb agar batch yang belum terjual / diretur tetap terdeteksi)
+        $dailySales->getCollection()->transform(function (DailySale $sale) use ($user) {
+            if ($user->isMember()) {
+                $relevantDetails = $sale->details
+                    ->filter(fn ($d) => (int) $d->consignmentDetail?->product?->member_id === (int) $user->member_id)
+                    ->values();
+                $sale->setRelation('details', $relevantDetails);
+            }
+
+            $saleDateStr = $sale->sale_date->toDateString();
+
+            // Total retur aktif pada lapak & tanggal yang sama
+            $returnQuery = ProductReturnDetail::query()
+                ->whereHas('productReturn', function ($q) use ($sale, $saleDateStr) {
+                    $q->where('lapak_id', $sale->lapak_id)
+                        ->whereDate('return_date', $saleDateStr)
+                        ->where('status', '!=', ProductReturn::STATUS_DIBATALKAN);
+                });
+
+            if ($user->isMember()) {
+                $returnQuery->whereHas('consignmentDetail.product', fn ($q) => $q->where('member_id', $user->member_id));
+            }
+
+            $sale->returned_qty_total = (int) $returnQuery->sum('quantity');
+
+            // Total sisa stok aktual dari seluruh batch konsinyasi di lapak ini (s/d tanggal penjualan)
+            $lapakConsignmentsQuery = ConsignmentDetail::query()
+                ->where('lapak_id', $sale->lapak_id)
+                ->whereHas('consignment', fn ($q) => $q->whereDate('consignment_date', '<=', $saleDateStr));
+
+            if ($user->isMember()) {
+                $lapakConsignmentsQuery->whereHas('product', fn ($q) => $q->where('member_id', $user->member_id));
+            }
+
+            $sale->remaining_stock_total = (int) $lapakConsignmentsQuery->get()->sum(
+                fn (ConsignmentDetail $cd) => $this->stockService->getAvailableStock($cd)
+            );
+
+            return $sale;
+        });
+
         // Daftar lapak untuk filter
         $availableLapaks = match (true) {
             $user->isOwner() || $user->isAdminBase() => Lapak::orderBy('lapak_name')->get(),
@@ -116,6 +163,7 @@ class DailySaleController extends Controller
                     'activePromoRules' => collect(),
                     'saleDate' => $saleDate,
                     'noAssignment' => true,
+                    'existingSale' => null,
                 ]);
             }
         } else {
@@ -128,12 +176,17 @@ class DailySaleController extends Controller
 
         $availableConsignments = collect();
         $activePromoRules = collect();
+        $existingSale = null;
 
         if ($selectedLapak) {
             // Ambil alokasi barang konsinyasi dengan stok > 0
             $availableConsignments = $this->dailySaleService->getAvailableConsignmentsForLapak($selectedLapak->id);
             // Ambil aturan promo aktif untuk tanggal transaksi
             $activePromoRules = $this->dailySaleService->getActivePromoRulesForDate($saleDate);
+            // Cek apakah sudah ada pencatatan hari ini (untuk info sesi ke-2 / ke-3)
+            $existingSale = DailySale::where('lapak_id', $selectedLapak->id)
+                ->whereDate('sale_date', $saleDate)
+                ->first();
         }
 
         return view('daily_sales.create', [
@@ -143,6 +196,7 @@ class DailySaleController extends Controller
             'activePromoRules' => $activePromoRules,
             'saleDate' => $saleDate,
             'noAssignment' => false,
+            'existingSale' => $existingSale,
         ]);
     }
 
@@ -183,7 +237,7 @@ class DailySaleController extends Controller
     /**
      * Menampilkan detail informasi rekap transaksi penjualan harian.
      */
-    public function show(DailySale $dailySale): View
+    public function show(Request $request, DailySale $dailySale): View
     {
         Gate::authorize('view', $dailySale);
 
@@ -195,6 +249,40 @@ class DailySaleController extends Controller
             'memberDailyEarnings.member',
             'memberDailyEarnings.shippingTariff',
         ]);
+
+        $user = $request->user();
+        if ($user && $user->isMember()) {
+            $memberDetails = $dailySale->details
+                ->filter(fn ($d) => (int) $d->consignmentDetail?->product?->member_id === (int) $user->member_id)
+                ->values();
+            $dailySale->setRelation('details', $memberDetails);
+        }
+
+        $saleDateStr = $dailySale->sale_date->toDateString();
+
+        $dailySale->details->each(function ($detail) use ($dailySale, $saleDateStr) {
+            $productId = $detail->consignmentDetail?->product_id;
+
+            if ($productId) {
+                $productBatches = ConsignmentDetail::query()
+                    ->where('lapak_id', $dailySale->lapak_id)
+                    ->where('product_id', $productId)
+                    ->whereHas('consignment', fn ($q) => $q->whereDate('consignment_date', '<=', $saleDateStr))
+                    ->get();
+
+                $detail->initial_stock = (int) $productBatches->sum('quantity');
+                $detail->returned_qty = (int) $productBatches->sum(
+                    fn (ConsignmentDetail $cd) => $this->stockService->getReturnedQuantity($cd)
+                );
+                $detail->remaining_stock = (int) $productBatches->sum(
+                    fn (ConsignmentDetail $cd) => $this->stockService->getAvailableStock($cd)
+                );
+            } else {
+                $detail->initial_stock = 0;
+                $detail->returned_qty = 0;
+                $detail->remaining_stock = 0;
+            }
+        });
 
         return view('daily_sales.show', [
             'dailySale' => $dailySale,

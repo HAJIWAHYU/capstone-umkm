@@ -33,6 +33,10 @@ class ConsignmentController extends Controller
         // Jika user adalah MEMBER, batasi hanya konsinyasi miliknya sendiri
         if ($user->isMember()) {
             $query->where('member_id', $user->member_id);
+        } elseif ($user->isAdminLapak()) {
+            // Admin Lapak hanya melihat konsinyasi yang masuk ke lapak direct-consignment yang ditugaskan kepadanya
+            $allowedLapakIds = $user->getDirectConsignmentLapaks()->pluck('lapaks.id');
+            $query->whereHas('details', fn ($q) => $q->whereIn('lapak_id', $allowedLapakIds));
         }
 
         // Pencarian berdasarkan nomor konsinyasi atau nama anggota
@@ -85,8 +89,11 @@ class ConsignmentController extends Controller
     {
         Gate::authorize('create', Consignment::class);
 
+        $user = $request->user();
         $activeMembers = Member::where('is_active', true)->orderBy('name')->get();
-        $activeLapaks = Lapak::where('is_active', true)->orderBy('lapak_name')->get();
+        $activeLapaks = $user->isAdminLapak()
+            ? $user->getDirectConsignmentLapaks()->orderBy('lapak_name')->get()
+            : Lapak::where('is_active', true)->orderBy('lapak_name')->get();
 
         // Ambil semua produk aktif dikelompokkan berdasarkan member_id untuk dropdown dinamis
         $activeProducts = Product::where('is_active', true)

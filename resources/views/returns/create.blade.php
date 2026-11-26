@@ -188,7 +188,7 @@
                         <div class="card-body border-t border-gray-100">
                             <label for="notes" class="form-label">{{ __('Catatan Tambahan') }} <span class="font-normal text-gray-400">({{ __('opsional') }})</span></label>
                             <textarea id="notes" name="notes" rows="2" class="form-textarea" placeholder="Keterangan kondisi fisik barang, catatan pengiriman kurir...">{{ old('notes') }}</textarea>
-                            <p class="form-hint">{{ __('Barang yang diajukan retur akan otomatis mengurangi stok di lapak ini.') }}</p>
+                            <p class="form-hint">{{ __('Barang yang diretur langsung tercatat selesai dan otomatis mengurangi stok di lapak ini.') }}</p>
                         </div>
 
                         <footer class="card-footer">
@@ -198,10 +198,10 @@
                             <button type="submit"
                                     :disabled="totalQuantity <= 0"
                                     :class="{ 'opacity-50 cursor-not-allowed': totalQuantity <= 0 }"
-                                    onclick="return confirm('Apakah Anda yakin data pengajuan retur barang ini sudah benar?')"
+                                    onclick="return confirm('Apakah Anda yakin data retur barang ini sudah benar?')"
                                     class="btn-primary">
                                 <x-icon name="return" />
-                                <span>{{ __('Kirim Pengajuan Retur') }}</span>
+                                <span>{{ __('Simpan Retur') }}</span>
                             </button>
                         </footer>
                     </section>

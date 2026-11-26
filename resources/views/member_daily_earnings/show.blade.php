@@ -121,12 +121,20 @@
                             </td>
                             <td class="money text-right">
                                 @if($item->promo_qty > 0)
+                                    @php
+                                        $memberDisc = max(0, (float) $item->normal_member_price_snapshot - (float) $item->promo_member_price_snapshot);
+                                        $feeDisc = max(0, (float) $item->normal_owner_fee_snapshot - (float) $item->promo_owner_fee_snapshot);
+                                    @endphp
                                     <div class="text-gray-900">{{ $item->promo_qty }} pcs</div>
                                     <div class="text-xs text-gray-500">
                                         @ Rp {{ number_format((float) $item->promo_member_price_snapshot, 0, ',', '.') }}
                                     </div>
                                     <span class="badge-warning mt-1">
-                                        {{ $item->promoRule?->rule_name }}
+                                        @if($memberDisc > 0)
+                                            {{ __('Member -Rp:m · UMKM -Rp:u', ['m' => number_format($memberDisc, 0, ',', '.'), 'u' => number_format($feeDisc, 0, ',', '.')]) }}
+                                        @else
+                                            {{ __('Fee UMKM -Rp:u', ['u' => number_format($feeDisc, 0, ',', '.')]) }}
+                                        @endif
                                     </span>
                                 @else
                                     <span class="text-gray-400">-</span>

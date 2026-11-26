@@ -119,6 +119,15 @@ class ConsignmentService
                     );
                 }
 
+                // Jika dicatat oleh ADMIN_LAPAK, lapak wajib mengizinkan barang masuk langsung & ditugaskan aktif pada tanggal konsinyasi
+                if ($receivedByUser->isAdminLapak()) {
+                    if (! $lapak->allow_direct_consignment || ! $receivedByUser->hasActiveLapakAssignment($lapak, $consignmentDate)) {
+                        throw new InvalidArgumentException(
+                            "Anda tidak berwenang mencatat barang masuk untuk lapak '{$lapak->lapak_name}'. Barang masuk untuk lapak ini harus diinput oleh Admin Pusat."
+                        );
+                    }
+                }
+
                 // Validasi Kuantitas: harus bilangan bulat positif
                 $quantity = $item['quantity'];
                 if (! is_numeric($quantity) || (int) $quantity <= 0 || (int) $quantity != $quantity) {

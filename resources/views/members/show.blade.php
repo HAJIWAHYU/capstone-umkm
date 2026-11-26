@@ -50,6 +50,62 @@
         </dl>
     </x-card>
 
+    {{-- Akun Login & Ubah Kata Sandi Member (khusus Owner & Admin Base) --}}
+    @if (Auth::user()->isOwner() || Auth::user()->isAdminBase())
+        <x-card title="{{ __('Akun Login Member') }}"
+                description="{{ __('Informasi akun login mitra dan pengaturan ulang kata sandi jika lupa.') }}">
+            @if ($member->user)
+                <dl class="dl -mt-3 mb-5">
+                    <div class="dl-row">
+                        <dt>{{ __('Nama Akun') }}</dt>
+                        <dd>{{ $member->user->name }}</dd>
+                    </div>
+                    <div class="dl-row">
+                        <dt>{{ __('Email Login') }}</dt>
+                        <dd>{{ $member->user->email }}</dd>
+                    </div>
+                    <div class="dl-row">
+                        <dt>{{ __('Status Akun') }}</dt>
+                        <dd><x-status-badge :status="$member->user->is_active ? 'AKTIF' : 'NONAKTIF'" /></dd>
+                    </div>
+                </dl>
+
+                <form method="POST" action="{{ route('member-accounts.password', $member->user) }}" class="space-y-4 border-t border-gray-100 pt-5">
+                    @csrf
+                    @method('PATCH')
+                    <input type="hidden" name="redirect_to" value="member">
+
+                    <p class="text-sm font-semibold text-gray-900">{{ __('Ubah Kata Sandi Member') }}</p>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <x-input-label for="member_new_password" :value="__('Kata Sandi Baru *')" />
+                            <x-text-input id="member_new_password" name="password" type="password" required placeholder="Minimal 8 karakter" />
+                            <x-input-error :messages="$errors->get('password')" />
+                        </div>
+                        <div>
+                            <x-input-label for="member_new_password_confirmation" :value="__('Ulangi Kata Sandi Baru *')" />
+                            <x-text-input id="member_new_password_confirmation" name="password_confirmation" type="password" required placeholder="Ketik ulang kata sandi baru" />
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <x-primary-button class="btn-sm">{{ __('Simpan Sandi Baru') }}</x-primary-button>
+                    </div>
+                </form>
+            @else
+                <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <p class="text-sm text-gray-600">
+                        {{ __('Mitra ini belum ditautkan dengan akun login member.') }}
+                    </p>
+                    <a href="{{ route('member-accounts.index') }}" class="btn-secondary btn-sm shrink-0">
+                        {{ __('Buka Persetujuan Member') }}
+                    </a>
+                </div>
+            @endif
+        </x-card>
+    @endif
+
     {{-- Produk milik mitra --}}
     <x-card title="{{ __('Produk Titipan') }}"
             description="{{ __('Produk yang didaftarkan untuk titip jual oleh :name.', ['name' => $member->name]) }}"

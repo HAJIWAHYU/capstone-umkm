@@ -147,4 +147,28 @@ class User extends Authenticatable
                     ->orWhereDate('user_lapaks.end_date', '>=', $checkDate);
             });
     }
+
+    /**
+     * Mengambil daftar lapak aktif yang ditugaskan kepada Admin Lapak ini
+     * dan diizinkan mencatat barang masuk (konsinyasi) secara langsung.
+     */
+    public function getDirectConsignmentLapaks(CarbonInterface|string|null $date = null)
+    {
+        return $this->getActiveAssignedLapaks($date)
+            ->where('lapaks.is_active', true)
+            ->where('lapaks.allow_direct_consignment', true);
+    }
+
+    /**
+     * Memeriksa apakah Admin Lapak ini memiliki penugasan aktif pada minimal 1 lapak
+     * yang menerima barang masuk secara langsung (mis. Lapak Megaasri).
+     */
+    public function canRecordDirectConsignment(CarbonInterface|string|null $date = null): bool
+    {
+        if (! $this->isAdminLapak()) {
+            return false;
+        }
+
+        return $this->getDirectConsignmentLapaks($date)->exists();
+    }
 }

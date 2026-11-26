@@ -91,6 +91,8 @@
                         <th>{{ __('Produk') }}</th>
                         <th class="text-right">{{ __('Normal') }}</th>
                         <th class="text-right">{{ __('Promo') }}</th>
+                        <th class="text-right">{{ __('Retur') }}</th>
+                        <th class="text-right">{{ __('Sisa Stok') }}</th>
                         <th class="text-right">{{ __('Hak Mitra') }}</th>
                         <th class="text-right">{{ __('Fee UMKM') }}</th>
                         <th class="text-right">{{ __('Total Omzet') }}</th>
@@ -121,11 +123,45 @@
 
                             <td class="money text-right">
                                 @if($detail->promo_qty > 0)
+                                    @php
+                                        $memberDisc = max(0, (float) $detail->normal_member_price_snapshot - (float) $detail->promo_member_price_snapshot);
+                                        $feeDisc = max(0, (float) $detail->normal_owner_fee_snapshot - (float) $detail->promo_owner_fee_snapshot);
+                                    @endphp
                                     <div class="font-medium text-amber-700">{{ $detail->promo_qty }} pcs</div>
                                     <div class="text-xs text-gray-500">@ Rp{{ number_format((float) $detail->promo_selling_price_snapshot, 0, ',', '.') }}</div>
-                                    <span class="badge-warning mt-1">{{ $detail->promoRule?->rule_name }}</span>
+                                    <span class="badge-warning mt-1">
+                                        @if($memberDisc > 0)
+                                            {{ __('Member -Rp:m · UMKM -Rp:u', ['m' => number_format($memberDisc, 0, ',', '.'), 'u' => number_format($feeDisc, 0, ',', '.')]) }}
+                                        @else
+                                            {{ __('Fee UMKM -Rp:u', ['u' => number_format($feeDisc, 0, ',', '.')]) }}
+                                        @endif
+                                    </span>
                                 @else
                                     <span class="text-gray-300">-</span>
+                                @endif
+                            </td>
+
+                            <td class="money text-right">
+                                @php $returned = (int) ($detail->returned_qty ?? 0); @endphp
+                                @if($returned > 0)
+                                    <span class="font-medium text-rose-600">{{ number_format($returned, 0, ',', '.') }} pcs</span>
+                                @else
+                                    <span class="text-gray-300">-</span>
+                                @endif
+                            </td>
+
+                            <td class="money text-right">
+                                @php
+                                    $remaining = (int) ($detail->remaining_stock ?? 0);
+                                    $initial = (int) ($detail->initial_stock ?? 0);
+                                @endphp
+                                @if($remaining > 0)
+                                    <span class="badge-warning">{{ number_format($remaining, 0, ',', '.') }} pcs</span>
+                                @else
+                                    <span class="badge-success">{{ __('Habis (0)') }}</span>
+                                @endif
+                                @if($initial > 0)
+                                    <div class="mt-0.5 text-xs text-gray-500">{{ __('dari :init pcs', ['init' => number_format($initial, 0, ',', '.')]) }}</div>
                                 @endif
                             </td>
 
@@ -143,7 +179,7 @@
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td colspan="4" class="text-right">{{ __('Total') }}</td>
+                        <td colspan="6" class="text-right">{{ __('Total') }}</td>
                         <td class="money text-right">Rp{{ number_format($totalMember, 0, ',', '.') }}</td>
                         <td class="money text-right">Rp{{ number_format($totalOwnerFee, 0, ',', '.') }}</td>
                         <td class="money text-right text-brand-700">Rp{{ number_format($totalSelling, 0, ',', '.') }}</td>

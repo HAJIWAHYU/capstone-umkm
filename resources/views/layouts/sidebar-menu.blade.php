@@ -21,6 +21,12 @@
             <x-sidebar-link icon="cube" :href="route('products.index')" :active="request()->routeIs('products.*')">
                 {{ __('Produk') }}
             </x-sidebar-link>
+            <x-sidebar-link icon="store" :href="route('lapaks.index')" :active="request()->routeIs('lapaks.*')">
+                {{ __('Lapak') }}
+            </x-sidebar-link>
+            <x-sidebar-link icon="truck" :href="route('shipping-tariffs.index')" :active="request()->routeIs('shipping-tariffs.*')">
+                {{ __('Tarif Ongkir') }}
+            </x-sidebar-link>
         </div>
     </div>
 
@@ -61,6 +67,11 @@
             <x-sidebar-link icon="squares" :href="route('admin-lapak.dashboard')" :active="request()->routeIs('admin-lapak.dashboard')">
                 {{ __('Dashboard Admin Lapak') }}
             </x-sidebar-link>
+            @if (Auth::user()->canRecordDirectConsignment())
+                <x-sidebar-link icon="truck" :href="route('consignments.index')" :active="request()->routeIs('consignments.*')">
+                    {{ __('Barang Masuk') }}
+                </x-sidebar-link>
+            @endif
             <x-sidebar-link icon="cart" :href="route('daily-sales.index')" :active="request()->routeIs('daily-sales.*')">
                 {{ __('Penjualan') }}
             </x-sidebar-link>

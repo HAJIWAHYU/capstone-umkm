@@ -12,8 +12,12 @@ class ConsignmentPolicy
      */
     public function viewAny(User $user): bool
     {
-        // OWNER, ADMIN_BASE, dan MEMBER dapat melihat (MEMBER diskop ke miliknya sendiri)
-        return $user->isOwner() || $user->isAdminBase() || $user->isMember();
+        if ($user->isOwner() || $user->isAdminBase() || $user->isMember()) {
+            return true;
+        }
+
+        // ADMIN_LAPAK yang ditugaskan di lapak penerima barang masuk langsung (mis. Lapak Megaasri)
+        return $user->canRecordDirectConsignment();
     }
 
     /**
@@ -29,6 +33,12 @@ class ConsignmentPolicy
             return $user->member_id !== null && (int) $user->member_id === (int) $consignment->member_id;
         }
 
+        if ($user->canRecordDirectConsignment()) {
+            $allowedLapakIds = $user->getDirectConsignmentLapaks()->pluck('lapaks.id');
+
+            return $consignment->details()->whereIn('lapak_id', $allowedLapakIds)->exists();
+        }
+
         return false;
     }
 
@@ -37,7 +47,7 @@ class ConsignmentPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isOwner() || $user->isAdminBase() || $user->canRecordDirectConsignment();
     }
 
     /**

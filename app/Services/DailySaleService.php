@@ -93,25 +93,50 @@ class DailySaleService
 
         // 4. Eksekusi Database Transaction dengan Row-Level Locking
         return DB::transaction(function () use ($user, $lapak, $saleDate, $data, $sortedItems) {
-            // Anti-Double Submit & Invariant: 1 lapak hanya memiliki 1 rekap penjualan per tanggal
+            // Cek apakah sudah ada rekap penjualan untuk lapak & tanggal ini (maksimal 3x input per hari)
             $existing = DailySale::where('lapak_id', $lapak->id)
                 ->whereDate('sale_date', $saleDate)
                 ->lockForUpdate()
                 ->first();
 
             if ($existing) {
-                throw new InvalidArgumentException(
-                    "Rekap penjualan untuk lapak '{$lapak->lapak_name}' pada tanggal {$saleDate} sudah pernah dicatat."
-                );
-            }
+                $hasPaidEarning = $existing->memberDailyEarnings()
+                    ->where('payment_status', \App\Models\MemberDailyEarning::STATUS_SUDAH_DIBAYAR)
+                    ->exists();
 
-            // Buat Header Rekap Penjualan Harian
-            $dailySale = DailySale::create([
-                'sale_date' => $saleDate,
-                'lapak_id' => $lapak->id,
-                'recorded_by_user_id' => $user->id,
-                'notes' => $data['notes'] ?? null,
-            ]);
+                if ($hasPaidEarning) {
+                    throw new InvalidArgumentException(
+                        "Rekap penjualan untuk lapak '{$lapak->lapak_name}' pada tanggal {$saleDate} sudah dibayarkan kepada mitra sehingga tidak dapat ditambah lagi."
+                    );
+                }
+
+                if ((int) $existing->submission_count >= DailySale::MAX_SUBMISSIONS_PER_DAY) {
+                    throw new InvalidArgumentException(
+                        "Batas maksimal pencatatan penjualan (" . DailySale::MAX_SUBMISSIONS_PER_DAY . "x per hari) untuk lapak '{$lapak->lapak_name}' pada tanggal {$saleDate} sudah tercapai."
+                    );
+                }
+
+                $mergedNotes = trim(implode(' | ', array_filter([
+                    $existing->notes,
+                    $data['notes'] ?? null,
+                ])));
+
+                $existing->update([
+                    'submission_count' => ((int) $existing->submission_count) + 1,
+                    'notes' => $mergedNotes !== '' ? $mergedNotes : null,
+                ]);
+
+                $dailySale = $existing;
+            } else {
+                // Buat Header Rekap Penjualan Harian (input ke-1)
+                $dailySale = DailySale::create([
+                    'sale_date' => $saleDate,
+                    'lapak_id' => $lapak->id,
+                    'recorded_by_user_id' => $user->id,
+                    'notes' => $data['notes'] ?? null,
+                    'submission_count' => 1,
+                ]);
+            }
 
             // Proses setiap item secara atomik
             foreach ($sortedItems as $index => $item) {
@@ -168,29 +193,74 @@ class DailySaleService
                     }
                 }
 
+                $memberReductionOverride = (array_key_exists('promo_member_reduction', $item)
+                    && $item['promo_member_reduction'] !== null
+                    && $item['promo_member_reduction'] !== '')
+                    ? (float) $item['promo_member_reduction']
+                    : null;
+
                 // Kalkulasi snapshot harga dan bagi hasil secara server-side via PricingService
                 $pricing = $this->pricingService->calculateDailySaleDetail(
                     $consignmentDetail->product,
                     $normalQty,
                     $promoQty,
                     $promoRule,
-                    $saleDate
+                    $saleDate,
+                    $memberReductionOverride
                 );
 
-                // Simpan baris detail penjualan harian
-                DailySaleDetail::create([
-                    'daily_sales_id' => $dailySale->id,
-                    'consignment_detail_id' => $consignmentDetail->id,
-                    'promo_rule_id' => $pricing['promo_rule_id'],
-                    'normal_qty' => $pricing['normal_qty'],
-                    'promo_qty' => $pricing['promo_qty'],
-                    'normal_member_price_snapshot' => $pricing['normal_member_price_snapshot'],
-                    'normal_owner_fee_snapshot' => $pricing['normal_owner_fee_snapshot'],
-                    'normal_selling_price_snapshot' => $pricing['normal_selling_price_snapshot'],
-                    'promo_member_price_snapshot' => $pricing['promo_member_price_snapshot'],
-                    'promo_owner_fee_snapshot' => $pricing['promo_owner_fee_snapshot'],
-                    'promo_selling_price_snapshot' => $pricing['promo_selling_price_snapshot'],
-                ]);
+                // Simpan atau gabungkan ke baris detail penjualan harian yang sudah ada pada hari yang sama
+                $existingDetail = DailySaleDetail::where('daily_sales_id', $dailySale->id)
+                    ->where('consignment_detail_id', $consignmentDetail->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingDetail) {
+                    $updatePayload = [
+                        'normal_qty' => (int) $existingDetail->normal_qty + $pricing['normal_qty'],
+                        'promo_qty' => (int) $existingDetail->promo_qty + $pricing['promo_qty'],
+                    ];
+
+                    if ($pricing['promo_qty'] > 0) {
+                        if (
+                            (int) $existingDetail->promo_qty > 0
+                            && (
+                                (float) $existingDetail->promo_member_price_snapshot !== (float) $pricing['promo_member_price_snapshot']
+                                || (float) $existingDetail->promo_owner_fee_snapshot !== (float) $pricing['promo_owner_fee_snapshot']
+                            )
+                        ) {
+                            throw new InvalidArgumentException(
+                                "Produk '{$consignmentDetail->product?->product_name}' sudah tercatat promo hari ini dengan harga Rp" . number_format((float) $existingDetail->promo_selling_price_snapshot, 0, ',', '.') . ". Gunakan nominal potongan yang sama."
+                            );
+                        }
+
+                        $updatePayload['promo_rule_id'] = $pricing['promo_rule_id'];
+                        $updatePayload['promo_member_price_snapshot'] = $pricing['promo_member_price_snapshot'];
+                        $updatePayload['promo_owner_fee_snapshot'] = $pricing['promo_owner_fee_snapshot'];
+                        $updatePayload['promo_selling_price_snapshot'] = $pricing['promo_selling_price_snapshot'];
+                    }
+
+                    $existingDetail->update($updatePayload);
+                } else {
+                    DailySaleDetail::create([
+                        'daily_sales_id' => $dailySale->id,
+                        'consignment_detail_id' => $consignmentDetail->id,
+                        'promo_rule_id' => $pricing['promo_rule_id'],
+                        'normal_qty' => $pricing['normal_qty'],
+                        'promo_qty' => $pricing['promo_qty'],
+                        'normal_member_price_snapshot' => $pricing['normal_member_price_snapshot'],
+                        'normal_owner_fee_snapshot' => $pricing['normal_owner_fee_snapshot'],
+                        'normal_selling_price_snapshot' => $pricing['normal_selling_price_snapshot'],
+                        'promo_member_price_snapshot' => $pricing['promo_member_price_snapshot'],
+                        'promo_owner_fee_snapshot' => $pricing['promo_owner_fee_snapshot'],
+                        'promo_selling_price_snapshot' => $pricing['promo_selling_price_snapshot'],
+                    ]);
+                }
+            }
+
+            // Jika pendapatan harian (belum dibayar) sudah pernah digenerate hari ini, hitung ulang otomatis agar sinkron
+            if ($dailySale->memberDailyEarnings()->exists()) {
+                app(MemberDailyEarningService::class)->generateAndStoreForDailySale($dailySale);
             }
 
             return $dailySale->load([

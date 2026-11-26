@@ -15,6 +15,7 @@ class Lapak extends Model
         'lapak_name',
         'address',
         'use_shipping',
+        'allow_direct_consignment',
         'is_active',
     ];
 
@@ -22,6 +23,7 @@ class Lapak extends Model
     {
         return [
             'use_shipping' => 'boolean',
+            'allow_direct_consignment' => 'boolean',
             'is_active' => 'boolean',
         ];
     }

@@ -26,6 +26,21 @@ class Member extends Model
         ];
     }
 
+    /**
+     * Menghasilkan kode mitra unik berikutnya secara otomatis (mis. MBR-001).
+     */
+    public static function generateNextCode(): string
+    {
+        $nextNumber = ((int) static::max('id')) + 1;
+
+        do {
+            $code = 'MBR-' . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
+            $nextNumber++;
+        } while (static::where('member_code', $code)->exists());
+
+        return $code;
+    }
+
     public function user(): HasOne
     {
         return $this->hasOne(User::class);

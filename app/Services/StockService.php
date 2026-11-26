@@ -10,6 +10,18 @@ use InvalidArgumentException;
 class StockService
 {
     /**
+     * Menghitung total kuantitas retur aktif (tidak dibatalkan) untuk satu alokasi konsinyasi.
+     */
+    public function getReturnedQuantity(ConsignmentDetail $detail): int
+    {
+        return (int) $detail->returnDetails()
+            ->whereHas('productReturn', function ($query) {
+                $query->where('status', '!=', ProductReturn::STATUS_DIBATALKAN);
+            })
+            ->sum('quantity');
+    }
+
+    /**
      * Menghitung sisa stok yang tersedia pada satu alokasi konsinyasi lapak.
      * Formula invariant:
      *   stok_tersedia = quantity_in - (total_penjualan_normal + total_penjualan_promo + total_retur_aktif)
@@ -20,11 +32,7 @@ class StockService
             ->selectRaw('COALESCE(SUM(normal_qty + promo_qty), 0) as total_sold')
             ->value('total_sold');
 
-        $returnedQty = (int) $detail->returnDetails()
-            ->whereHas('productReturn', function ($query) {
-                $query->where('status', '!=', ProductReturn::STATUS_DIBATALKAN);
-            })
-            ->sum('quantity');
+        $returnedQty = $this->getReturnedQuantity($detail);
 
         $available = $detail->quantity - ($soldQty + $returnedQty);
 

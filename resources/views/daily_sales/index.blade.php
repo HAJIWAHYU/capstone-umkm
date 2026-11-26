@@ -55,7 +55,9 @@
                         <th>{{ __('Kasir') }}</th>
                         <th class="text-right">{{ __('Qty Normal') }}</th>
                         <th class="text-right">{{ __('Qty Promo') }}</th>
-                        <th class="text-right">{{ __('Total Qty') }}</th>
+                        <th class="text-right">{{ __('Total Terjual') }}</th>
+                        <th class="text-right">{{ __('Retur') }}</th>
+                        <th class="text-right">{{ __('Sisa Stok') }}</th>
                         <th class="text-right">{{ __('Total Penjualan') }}</th>
                         <th><span class="sr-only">{{ __('Aksi') }}</span></th>
                     </tr>
@@ -92,6 +94,22 @@
                             <td class="money text-right font-medium text-gray-900">
                                 {{ number_format($totalQty, 0, ',', '.') }}
                             </td>
+                            <td class="money text-right">
+                                @php $returnedQty = (int) ($sale->returned_qty_total ?? 0); @endphp
+                                @if ($returnedQty > 0)
+                                    <span class="font-medium text-rose-600">{{ number_format($returnedQty, 0, ',', '.') }} pcs</span>
+                                @else
+                                    <span class="text-gray-400">-</span>
+                                @endif
+                            </td>
+                            <td class="money text-right">
+                                @php $remainingStock = (int) ($sale->remaining_stock_total ?? 0); @endphp
+                                @if ($remainingStock > 0)
+                                    <span class="badge-warning">{{ number_format($remainingStock, 0, ',', '.') }} pcs</span>
+                                @else
+                                    <span class="badge-success">{{ __('Habis (0)') }}</span>
+                                @endif
+                            </td>
                             <td class="money text-right font-semibold text-gray-900">
                                 Rp{{ number_format($totalRevenue, 0, ',', '.') }}
                             </td>
@@ -103,7 +121,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="!p-0">
+                            <td colspan="10" class="!p-0">
                                 <x-empty-state icon="cart"
                                                title="{{ __('Belum ada data rekap penjualan') }}"
                                                description="{{ ($search || $selectedLapakId || $dateFrom || $dateTo) ? __('Tidak ada penjualan yang cocok dengan filter.') : __('Penjualan harian yang dicatat akan muncul di sini.') }}">

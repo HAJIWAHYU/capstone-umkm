@@ -12,7 +12,13 @@
     </x-slot>
 
     @if($member)
-        <x-card :title="__('Data Keanggotaan')" :description="__('Terdaftar resmi sebagai mitra UMKM.')">
+        @if(! $member->is_active)
+            <x-alert type="warning"
+                     :title="__('Menunggu Persetujuan Pengelola')"
+                     :message="__('Pendaftaran Anda (:code) sudah diterima. Mohon tunggu persetujuan dari Owner atau Admin Base sebelum dapat menitipkan produk.', ['code' => $member->member_code])" />
+        @endif
+
+        <x-card :title="__('Data Keanggotaan')" :description="$member->is_active ? __('Terdaftar resmi sebagai mitra UMKM.') : __('Menunggu persetujuan pengelola UMKM.')">
             <x-slot name="actions">
                 <a href="{{ route('members.show', $member) }}" class="btn-secondary btn-sm">
                     {{ __('Lihat Profil Lengkap') }} <x-icon name="chevron-right" />

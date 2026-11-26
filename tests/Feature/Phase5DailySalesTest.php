@@ -657,28 +657,56 @@ class Phase5DailySalesTest extends TestCase
 
     public function test_duplicate_submission_for_same_lapak_and_date_is_rejected(): void
     {
-        // Submission 1: Berhasil
+        // Submission 1 (penjualan normal pagi): Berhasil
         $this->actingAs($this->adminLapakUserA)->post('/daily-sales', [
             'lapak_id' => $this->lapakA->id,
             'sale_date' => '2026-10-28',
             'items' => [
                 ['consignment_detail_id' => $this->consignmentDetailA1->id, 'normal_qty' => 2],
             ],
-        ]);
+        ])->assertRedirect();
 
-        $this->assertTrue(DailySale::where('lapak_id', $this->lapakA->id)->whereDate('sale_date', '2026-10-28')->exists());
-
-        // Submission 2 (double submit pada hari dan lapak yang sama): Ditolak
-        $responseDuplicate = $this->actingAs($this->adminLapakUserA)->post('/daily-sales', [
+        // Submission 2 (penjualan promo sore, digabung ke rekap hari yang sama): Berhasil
+        $this->actingAs($this->adminLapakUserA)->post('/daily-sales', [
             'lapak_id' => $this->lapakA->id,
             'sale_date' => '2026-10-28',
             'items' => [
-                ['consignment_detail_id' => $this->consignmentDetailA1->id, 'normal_qty' => 3],
+                [
+                    'consignment_detail_id' => $this->consignmentDetailA1->id,
+                    'normal_qty' => 0,
+                    'promo_qty' => 3,
+                    'promo_rule_id' => $this->activePromo->id,
+                    'promo_member_reduction' => 1000,
+                ],
+            ],
+        ])->assertRedirect();
+
+        // Submission 3 (penjualan susulan tutup toko): Berhasil
+        $this->actingAs($this->adminLapakUserA)->post('/daily-sales', [
+            'lapak_id' => $this->lapakA->id,
+            'sale_date' => '2026-10-28',
+            'items' => [
+                ['consignment_detail_id' => $this->consignmentDetailA1->id, 'normal_qty' => 1],
+            ],
+        ])->assertRedirect();
+
+        $dailySale = DailySale::where('lapak_id', $this->lapakA->id)->whereDate('sale_date', '2026-10-28')->firstOrFail();
+        $this->assertEquals(3, $dailySale->submission_count);
+        $detail = $dailySale->details()->where('consignment_detail_id', $this->consignmentDetailA1->id)->firstOrFail();
+        $this->assertEquals(3, $detail->normal_qty); // 2 + 1
+        $this->assertEquals(3, $detail->promo_qty);  // 3
+
+        // Submission 4 (melebihi batas 3x per hari): Ditolak
+        $responseExceeded = $this->actingAs($this->adminLapakUserA)->post('/daily-sales', [
+            'lapak_id' => $this->lapakA->id,
+            'sale_date' => '2026-10-28',
+            'items' => [
+                ['consignment_detail_id' => $this->consignmentDetailA1->id, 'normal_qty' => 1],
             ],
         ]);
 
-        $responseDuplicate->assertSessionHasErrors('error');
-        // Pastikan hanya ada 1 record daily_sales untuk lapak & tanggal tersebut
+        $responseExceeded->assertSessionHasErrors('error');
+        // Pastikan tetap hanya ada 1 record daily_sales untuk lapak & tanggal tersebut
         $this->assertEquals(1, DailySale::where('lapak_id', $this->lapakA->id)->whereDate('sale_date', '2026-10-28')->count());
     }
 

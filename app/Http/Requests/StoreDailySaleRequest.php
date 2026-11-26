@@ -32,6 +32,7 @@ class StoreDailySaleRequest extends FormRequest
             'items.*.normal_qty' => ['required', 'integer', 'min:0'],
             'items.*.promo_qty' => ['nullable', 'integer', 'min:0'],
             'items.*.promo_rule_id' => ['nullable', 'integer', 'exists:promo_rules,id'],
+            'items.*.promo_member_reduction' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
@@ -90,6 +91,8 @@ class StoreDailySaleRequest extends FormRequest
             'items.*.promo_qty.integer' => 'Jumlah penjualan promo harus berupa bilangan bulat.',
             'items.*.promo_qty.min' => 'Jumlah penjualan promo tidak boleh bernilai negatif.',
             'items.*.promo_rule_id.exists' => 'Aturan promo yang dipilih tidak valid.',
+            'items.*.promo_member_reduction.numeric' => 'Potongan promo member harus berupa angka.',
+            'items.*.promo_member_reduction.min' => 'Potongan promo member tidak boleh bernilai negatif.',
         ];
     }
 }

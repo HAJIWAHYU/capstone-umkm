@@ -108,7 +108,7 @@ class ReturnService
                 'return_date' => $returnDateStr,
                 'lapak_id' => $lapak->id,
                 'recorded_by_user_id' => $userId,
-                'status' => ProductReturn::STATUS_DIAJUKAN_LAPAK,
+                'status' => ProductReturn::STATUS_SELESAI,
                 'notes' => $notes,
             ]);
 

@@ -46,19 +46,27 @@ class PricingService
      *     promo_selling_price_snapshot: float
      * }
      */
-    public function calculatePromoBreakdown(Product $product, PromoRule $rule): array
+    public function calculatePromoBreakdown(Product $product, PromoRule $rule, ?float $memberReductionOverride = null): array
     {
         $memberPrice = (float) $product->member_price;
         $ownerFee = (float) $product->default_owner_fee;
         $normalSellingPrice = $memberPrice + $ownerFee;
 
+        $memberReduction = $memberReductionOverride !== null
+            ? $memberReductionOverride
+            : (float) $rule->member_reduction;
+
+        if ($memberReduction < 0) {
+            throw new InvalidArgumentException('Potongan promo member tidak boleh bernilai negatif.');
+        }
+
         $promoOwnerFee = max(0, $ownerFee - (float) $rule->owner_fee_reduction);
-        $promoMemberPrice = max(0, $memberPrice - (float) $rule->member_reduction);
+        $promoMemberPrice = max(0, $memberPrice - $memberReduction);
         $promoSellingPrice = $promoMemberPrice + $promoOwnerFee;
 
         if ($promoMemberPrice <= 0) {
             throw new InvalidArgumentException(
-                "Potongan promo member (Rp" . number_format($rule->member_reduction, 0) . ") menyebabkan harga member menjadi Rp" . number_format($promoMemberPrice, 0) . " (harus > 0)."
+                "Potongan promo member (Rp" . number_format($memberReduction, 0) . ") menyebabkan harga member menjadi Rp" . number_format($promoMemberPrice, 0) . " (harus > 0)."
             );
         }
 
@@ -98,7 +106,8 @@ class PricingService
         int $normalQty,
         int $promoQty,
         ?PromoRule $promoRule = null,
-        CarbonInterface|string|null $saleDate = null
+        CarbonInterface|string|null $saleDate = null,
+        ?float $memberReductionOverride = null
     ): array {
         if ($normalQty < 0 || $promoQty < 0) {
             throw new InvalidArgumentException("Kuantitas penjualan tidak boleh bernilai negatif.");
@@ -140,7 +149,7 @@ class PricingService
                 }
             }
 
-            $breakdown = $this->calculatePromoBreakdown($product, $promoRule);
+            $breakdown = $this->calculatePromoBreakdown($product, $promoRule, $memberReductionOverride);
             $promoRuleId = $promoRule->id;
             $promoMember = $breakdown['promo_member_price_snapshot'];
             $promoFee = $breakdown['promo_owner_fee_snapshot'];

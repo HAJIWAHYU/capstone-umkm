@@ -6,35 +6,6 @@
             <div class="mt-2">
                 <x-status-badge :status="$return->status" />
             </div>
-
-            <x-slot name="actions">
-                @can('cancel', $return)
-                    <form method="POST" action="{{ route('returns.cancel', $return) }}" onsubmit="return confirm('Apakah Anda yakin ingin MEMBATALKAN pengajuan retur ini? Stok di lapak akan dikembalikan secara otomatis.')">
-                        @csrf
-                        <button type="submit" class="btn-secondary text-rose-600 hover:text-rose-700">
-                            <x-icon name="x-circle" /> {{ __('Batalkan Retur') }}
-                        </button>
-                    </form>
-                @endcan
-
-                @can('receive', $return)
-                    <form method="POST" action="{{ route('returns.receive', $return) }}" onsubmit="return confirm('Apakah Anda yakin barang fisik retur ini sudah sampai dan diterima di Gudang Base?')">
-                        @csrf
-                        <button type="submit" class="btn-primary">
-                            <x-icon name="check" /> {{ __('Konfirmasi Terima di Base') }}
-                        </button>
-                    </form>
-                @endcan
-
-                @can('complete', $return)
-                    <form method="POST" action="{{ route('returns.complete', $return) }}" onsubmit="return confirm('Apakah seluruh pemeriksaan barang retur ini telah selesai?')">
-                        @csrf
-                        <button type="submit" class="btn-primary">
-                            <x-icon name="check-circle" /> {{ __('Selesaikan Retur') }}
-                        </button>
-                    </form>
-                @endcan
-            </x-slot>
         </x-page-header>
     </x-slot>
 

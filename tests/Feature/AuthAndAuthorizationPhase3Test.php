@@ -300,8 +300,12 @@ class AuthAndAuthorizationPhase3Test extends TestCase
         $this->assertTrue($user->isMember());
         $this->assertFalse($user->isOwner());
 
-        // member_id harus null (tidak boleh diisi dari request publik)
-        $this->assertNull($user->member_id);
+        // member_id otomatis terisi dengan Member baru (bukan 999 dari spoofing) dengan status menunggu persetujuan
+        $this->assertNotNull($user->member_id);
+        $this->assertNotSame(999, $user->member_id);
+        $this->assertNotNull($user->member);
+        $this->assertStringStartsWith('MBR-', $user->member->member_code);
+        $this->assertFalse($user->member->is_active);
     }
 
     /**

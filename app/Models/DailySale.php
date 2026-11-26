@@ -11,17 +11,21 @@ class DailySale extends Model
 {
     use HasFactory;
 
+    public const MAX_SUBMISSIONS_PER_DAY = 3;
+
     protected $fillable = [
         'sale_date',
         'lapak_id',
         'recorded_by_user_id',
         'notes',
+        'submission_count',
     ];
 
     protected function casts(): array
     {
         return [
             'sale_date' => 'date',
+            'submission_count' => 'integer',
         ];
     }
 
