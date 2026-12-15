@@ -1,6 +1,8 @@
 @php
     $authUser = Auth::user();
-    $roleLabel = str_replace('_', ' ', strtoupper($authUser->role?->name ?? 'PENGGUNA'));
+    $roleLabel = $authUser->isAdminLapak()
+        ? __('Karyawan')
+        : str_replace('_', ' ', strtoupper($authUser->role?->name ?? 'PENGGUNA'));
     $initials = collect(preg_split('/\s+/', trim($authUser->name)))
         ->filter()->take(2)
         ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))

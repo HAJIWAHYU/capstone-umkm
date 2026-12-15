@@ -25,7 +25,7 @@ class RoleSeeder extends Seeder
             ],
             [
                 'name' => Role::ADMIN_LAPAK,
-                'display_name' => 'Admin Lapak / Kasir',
+                'display_name' => 'Karyawan',
                 'description' => 'Mencatat penjualan harian lapak dan pengajuan retur barang.',
             ],
             [

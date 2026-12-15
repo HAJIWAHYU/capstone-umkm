@@ -36,7 +36,7 @@
                         <label for="allow_direct_consignment" class="flex cursor-pointer items-start gap-3">
                             <input type="checkbox" id="allow_direct_consignment" name="allow_direct_consignment" value="1" {{ old('allow_direct_consignment', $lapak->allow_direct_consignment ? '1' : '0') == '1' ? 'checked' : '' }} class="form-checkbox mt-0.5">
                             <span>
-                                <span class="block text-sm font-medium text-gray-900">{{ __('Barang masuk diinput langsung oleh Admin Lapak') }}</span>
+                                <span class="block text-sm font-medium text-gray-900">{{ __('Barang masuk diinput langsung oleh Karyawan') }}</span>
                                 <span class="block text-xs text-gray-500">{{ __('Centang jika mitra mengantar barang langsung ke lapak ini (mis. Lapak Megaasri). Jika tidak, barang masuk diinput oleh Admin Pusat.') }}</span>
                             </span>
                         </label>

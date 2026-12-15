@@ -56,7 +56,7 @@
                 </dd>
             </div>
             <div class="dl-row">
-                <dt>{{ __('Petugas kasir') }}</dt>
+                <dt>{{ __('Dicatat oleh') }}</dt>
                 <dd>
                     {{ $dailySale->recordedByUser?->name ?? '-' }}
                     @if($dailySale->recordedByUser?->email)

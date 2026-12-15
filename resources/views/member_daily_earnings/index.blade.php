@@ -161,7 +161,7 @@
                             <td colspan="9" class="!p-0">
                                 <x-empty-state icon="wallet"
                                                title="{{ __('Belum ada data pendapatan') }}"
-                                               description="{{ __('Pendapatan dihitung otomatis dari rekap penjualan harian yang dimasukkan kasir lapak.') }}" />
+                                               description="{{ __('Pendapatan dihitung otomatis dari rekap penjualan harian yang dicatat karyawan lapak.') }}" />
                             </td>
                         </tr>
                     @endforelse

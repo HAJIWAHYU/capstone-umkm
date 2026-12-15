@@ -25,7 +25,7 @@ class StoreLapakRequest extends FormRequest
             'allow_direct_consignment' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
 
-            // Opsional: buat akun Admin Lapak sekaligus
+            // Opsional: buat akun Karyawan sekaligus
             'create_admin' => ['nullable', 'boolean'],
             'admin_name' => ['required_if:create_admin,1', 'nullable', 'string', 'max:255'],
             'admin_email' => ['required_if:create_admin,1', 'nullable', 'email', 'max:255', Rule::unique('users', 'email')],
@@ -43,10 +43,10 @@ class StoreLapakRequest extends FormRequest
         return [
             'lapak_name.required' => 'Nama lapak wajib diisi.',
             'lapak_name.unique' => 'Nama lapak sudah terdaftar.',
-            'admin_name.required_if' => 'Nama admin lapak wajib diisi jika membuat akun admin.',
-            'admin_email.required_if' => 'Email admin lapak wajib diisi jika membuat akun admin.',
+            'admin_name.required_if' => 'Nama karyawan wajib diisi jika membuat akun karyawan.',
+            'admin_email.required_if' => 'Email karyawan wajib diisi jika membuat akun karyawan.',
             'admin_email.unique' => 'Email tersebut sudah terdaftar pada akun lain.',
-            'admin_password.required_if' => 'Kata sandi admin lapak wajib diisi.',
+            'admin_password.required_if' => 'Kata sandi karyawan wajib diisi.',
             'admin_password.min' => 'Kata sandi minimal 8 karakter.',
             'admin_password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             'end_date.after_or_equal' => 'Tanggal selesai tugas tidak boleh sebelum tanggal mulai.',

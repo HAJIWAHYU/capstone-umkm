@@ -52,7 +52,7 @@
                     <tr>
                         <th>{{ __('Tanggal') }}</th>
                         <th>{{ __('Lapak') }}</th>
-                        <th>{{ __('Kasir') }}</th>
+                        <th>{{ __('Pencatat') }}</th>
                         <th class="text-right">{{ __('Qty Normal') }}</th>
                         <th class="text-right">{{ __('Qty Promo') }}</th>
                         <th class="text-right">{{ __('Total Terjual') }}</th>

@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <x-page-header title="{{ __('Data Lapak') }}"
-                       description="{{ __('Daftar cabang penjualan UMKM beserta admin kasir yang bertugas.') }}">
+                       description="{{ __('Daftar cabang penjualan UMKM beserta karyawan yang bertugas.') }}">
             @can('create', App\Models\Lapak::class)
                 <x-slot name="actions">
                     <a href="{{ route('lapaks.create') }}" class="btn-primary">
@@ -35,7 +35,7 @@
                     <tr>
                         <th>{{ __('Lapak') }}</th>
                         <th>{{ __('Ongkos Kirim') }}</th>
-                        <th>{{ __('Admin Lapak Aktif') }}</th>
+                        <th>{{ __('Karyawan Aktif') }}</th>
                         <th>{{ __('Status') }}</th>
                         <th><span class="sr-only">{{ __('Aksi') }}</span></th>
                     </tr>
@@ -55,7 +55,7 @@
                                         <span class="badge-neutral">{{ __('Bebas Ongkir') }}</span>
                                     @endif
                                     <span class="text-xs text-gray-500">
-                                        {{ $lapak->allow_direct_consignment ? __('Stok masuk: Admin Lapak') : __('Stok masuk: Admin Pusat') }}
+                                        {{ $lapak->allow_direct_consignment ? __('Stok masuk: Karyawan') : __('Stok masuk: Admin Pusat') }}
                                     </span>
                                 </div>
                             </td>

@@ -88,10 +88,10 @@
 
 @elseif (Auth::user()->isAdminLapak())
     <div>
-        <p class="{{ $groupLabel }}">{{ __('Kasir Lapak') }}</p>
+        <p class="{{ $groupLabel }}">{{ __('Karyawan') }}</p>
         <div class="space-y-1">
             <x-sidebar-link icon="squares" :href="route('admin-lapak.dashboard')" :active="request()->routeIs('admin-lapak.dashboard')">
-                {{ __('Dashboard Admin Lapak') }}
+                {{ __('Dashboard Karyawan') }}
             </x-sidebar-link>
             @if (Auth::user()->canRecordDirectConsignment())
                 <x-sidebar-link icon="truck" :href="route('consignments.index')" :active="request()->routeIs('consignments.*')">

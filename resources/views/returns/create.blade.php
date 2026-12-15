@@ -79,7 +79,7 @@
             <div class="card">
                 <x-empty-state icon="warning"
                                title="{{ __('Tidak Ada Jadwal Penugasan Lapak') }}"
-                               description="{{ __('Anda tidak terdaftar sebagai kasir aktif di lapak mana pun pada tanggal :date.', ['date' => \Carbon\Carbon::parse($returnDate)->translatedFormat('d F Y')]) }}" />
+                               description="{{ __('Anda tidak memiliki penugasan aktif di lapak mana pun pada tanggal :date.', ['date' => \Carbon\Carbon::parse($returnDate)->translatedFormat('d F Y')]) }}" />
             </div>
         @else
             {{-- Lapak & tanggal --}}

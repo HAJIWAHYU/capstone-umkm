@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <x-page-header title="{{ __('Tambah Lapak') }}"
-                       description="{{ __('Buat cabang lapak baru dan opsional langsung buatkan akun Admin Lapak.') }}"
+                       description="{{ __('Buat cabang lapak baru dan opsional langsung buatkan akun Karyawan.') }}"
                        :back="route('lapaks.index')" />
     </x-slot>
 
@@ -38,7 +38,7 @@
                     <label for="allow_direct_consignment" class="flex cursor-pointer items-start gap-3">
                         <input type="checkbox" id="allow_direct_consignment" name="allow_direct_consignment" value="1" {{ old('allow_direct_consignment') == '1' ? 'checked' : '' }} class="form-checkbox mt-0.5">
                         <span>
-                            <span class="block text-sm font-medium text-gray-900">{{ __('Barang masuk diinput langsung oleh Admin Lapak') }}</span>
+                            <span class="block text-sm font-medium text-gray-900">{{ __('Barang masuk diinput langsung oleh Karyawan') }}</span>
                             <span class="block text-xs text-gray-500">{{ __('Centang jika mitra mengantar barang langsung ke lapak ini (mis. Lapak Megaasri). Jika tidak, barang masuk diinput oleh Admin Pusat.') }}</span>
                         </span>
                     </label>
@@ -54,21 +54,21 @@
             </div>
         </x-card>
 
-        {{-- Bagian 2: Akun Admin Lapak (Opsional) --}}
-        <x-card title="{{ __('Akun Admin Lapak (Kasir)') }}" description="{{ __('Anda bisa langsung membuat akun login untuk penjaga lapak ini, atau menambahkannya nanti di halaman detail lapak.') }}">
+        {{-- Bagian 2: Akun Karyawan (Opsional) --}}
+        <x-card title="{{ __('Akun Karyawan') }}" description="{{ __('Anda bisa langsung membuat akun login karyawan untuk lapak ini, atau menambahkannya nanti di halaman detail lapak.') }}">
             <div class="space-y-5">
                 <label for="create_admin" class="flex cursor-pointer items-start gap-3">
                     <input type="checkbox" id="create_admin" name="create_admin" value="1" x-model="createAdmin" class="form-checkbox mt-0.5">
                     <span>
-                        <span class="block text-sm font-medium text-gray-900">{{ __('Sekalian buat akun Admin Lapak baru') }}</span>
-                        <span class="block text-xs text-gray-500">{{ __('Akun otomatis mendapat peran Admin Lapak dan langsung ditugaskan ke lapak ini.') }}</span>
+                        <span class="block text-sm font-medium text-gray-900">{{ __('Sekalian buat akun Karyawan baru') }}</span>
+                        <span class="block text-xs text-gray-500">{{ __('Akun otomatis mendapat peran Karyawan dan langsung ditugaskan ke lapak ini.') }}</span>
                     </span>
                 </label>
 
                 <div x-show="createAdmin" x-cloak class="grid grid-cols-1 gap-5 border-t border-gray-100 pt-5 sm:grid-cols-2">
                     <div>
-                        <x-input-label for="admin_name" :value="__('Nama Admin Lapak *')" />
-                        <x-text-input id="admin_name" name="admin_name" type="text" :value="old('admin_name')" x-bind:required="createAdmin" placeholder="Contoh: Rina Kasir" />
+                        <x-input-label for="admin_name" :value="__('Nama Karyawan *')" />
+                        <x-text-input id="admin_name" name="admin_name" type="text" :value="old('admin_name')" x-bind:required="createAdmin" placeholder="Contoh: Rina" />
                         <x-input-error :messages="$errors->get('admin_name')" />
                     </div>
 

@@ -1,13 +1,13 @@
 <x-app-layout>
     <x-slot name="header">
-        <x-page-header title="{{ __('Ruang Kerja Kasir Lapak') }}">
+        <x-page-header title="{{ __('Ruang Kerja Karyawan') }}">
             <p class="mt-1 text-sm text-gray-500">
                 {{ __('Selamat bertugas, :name', ['name' => $user->name]) }}
                 <span class="text-gray-300">&middot;</span>
                 {{ now()->translatedFormat('l, d F Y') }}
             </p>
             <x-slot name="actions">
-                <span class="badge-neutral">{{ __('ADMIN_LAPAK') }}</span>
+                <span class="badge-neutral">{{ __('Karyawan') }}</span>
                 <a href="{{ route('returns.create') }}" class="btn-secondary">
                     <x-icon name="return" /> {{ __('Ajukan Retur') }}
                 </a>

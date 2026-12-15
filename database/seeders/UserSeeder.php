@@ -46,7 +46,7 @@ class UserSeeder extends Seeder
                 'member_id' => null,
             ],
             [
-                'name' => 'Admin Lapak Utama',
+                'name' => 'Karyawan Utama',
                 'email' => 'adminlapak@umkm.test',
                 'role_id' => $adminLapakRole?->id,
                 'member_id' => null,

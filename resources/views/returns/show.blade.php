@@ -35,7 +35,7 @@
                     <dt>{{ __('Petugas Pengaju') }}</dt>
                     <dd>
                         {{ $return->recordedBy->name ?? '-' }}
-                        <div class="text-xs font-normal text-gray-500">{{ $return->recordedBy->role?->name ?? 'Kasir Lapak' }}</div>
+                        <div class="text-xs font-normal text-gray-500">{{ $return->recordedBy->isAdminLapak() ? __('Karyawan') : ($return->recordedBy->role?->name ?? __('Petugas')) }}</div>
                     </dd>
                 </div>
                 @if($return->notes)

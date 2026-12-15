@@ -212,7 +212,7 @@
         {{-- Tidak ada penugasan lapak aktif --}}
         @if($noAssignment)
             <x-alert type="warning" :title="__('Tidak ada penugasan lapak aktif pada tanggal ini')">
-                <p>{{ __('Akun Anda tidak memiliki jadwal tugas kasir aktif untuk tanggal :date.', ['date' => \Carbon\Carbon::parse($saleDate)->translatedFormat('d F Y')]) }}</p>
+                <p>{{ __('Akun Anda tidak memiliki jadwal tugas aktif untuk tanggal :date.', ['date' => \Carbon\Carbon::parse($saleDate)->translatedFormat('d F Y')]) }}</p>
                 <p class="mt-1 text-xs">{{ __('Pilih tanggal lain yang sesuai dengan rentang tugas Anda atau hubungi Admin Base.') }}</p>
             </x-alert>
         @endif

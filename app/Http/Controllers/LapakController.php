@@ -45,7 +45,7 @@ class LapakController extends Controller
     }
 
     /**
-     * Menampilkan formulir penambahan lapak baru (opsional sekaligus akun admin lapak).
+     * Menampilkan formulir penambahan lapak baru (opsional sekaligus akun karyawan).
      */
     public function create(): View
     {
@@ -55,7 +55,7 @@ class LapakController extends Controller
     }
 
     /**
-     * Menyimpan lapak baru dan opsional membuat akun admin lapak + penugasannya.
+     * Menyimpan lapak baru dan opsional membuat akun karyawan + penugasannya.
      */
     public function store(StoreLapakRequest $request): RedirectResponse
     {
@@ -94,14 +94,14 @@ class LapakController extends Controller
         });
 
         $message = $request->boolean('create_admin')
-            ? "Lapak '{$lapak->lapak_name}' beserta akun Admin Lapak berhasil ditambahkan."
+            ? "Lapak '{$lapak->lapak_name}' beserta akun Karyawan berhasil ditambahkan."
             : "Lapak '{$lapak->lapak_name}' berhasil ditambahkan.";
 
         return redirect()->route('lapaks.show', $lapak)->with('success', $message);
     }
 
     /**
-     * Menampilkan detail lapak beserta daftar penugasan admin lapak.
+     * Menampilkan detail lapak beserta daftar penugasan karyawan.
      */
     public function show(Request $request, Lapak $lapak): View
     {
@@ -187,7 +187,7 @@ class LapakController extends Controller
     }
 
     /**
-     * Membuat akun Admin Lapak baru atau menugaskan Admin Lapak yang sudah ada ke lapak ini.
+     * Membuat akun Karyawan baru atau menugaskan Karyawan yang sudah ada ke lapak ini.
      */
     public function storeAdmin(StoreLapakAdminRequest $request, Lapak $lapak): RedirectResponse
     {
@@ -209,7 +209,7 @@ class LapakController extends Controller
 
                 if (! $adminUser->isAdminLapak()) {
                     throw ValidationException::withMessages([
-                        'user_id' => 'Akun yang dipilih bukan berperan sebagai Admin Lapak.',
+                        'user_id' => 'Akun yang dipilih tidak memiliki peran Karyawan.',
                     ]);
                 }
             }
@@ -224,8 +224,8 @@ class LapakController extends Controller
         });
 
         $message = $validated['mode'] === 'new'
-            ? "Akun Admin Lapak baru berhasil dibuat dan ditugaskan ke '{$lapak->lapak_name}'."
-            : "Admin Lapak berhasil ditugaskan ke '{$lapak->lapak_name}'.";
+            ? "Akun Karyawan baru berhasil dibuat dan ditugaskan ke '{$lapak->lapak_name}'."
+            : "Karyawan berhasil ditugaskan ke '{$lapak->lapak_name}'.";
 
         return redirect()->route('lapaks.show', $lapak)->with('success', $message);
     }
@@ -249,12 +249,12 @@ class LapakController extends Controller
 
         return redirect()->route('lapaks.show', $lapak)->with(
             'success',
-            "Penugasan admin '{$userLapak->user?->name}' pada lapak ini berhasil {$statusLabel}."
+            "Penugasan karyawan '{$userLapak->user?->name}' pada lapak ini berhasil {$statusLabel}."
         );
     }
 
     /**
-     * Mengubah kata sandi akun Admin Lapak yang ditugaskan pada lapak ini (untuk kasus lupa sandi).
+     * Mengubah kata sandi akun Karyawan yang ditugaskan pada lapak ini (untuk kasus lupa sandi).
      */
     public function resetAdminPassword(Request $request, Lapak $lapak, User $user): RedirectResponse
     {
@@ -279,7 +279,7 @@ class LapakController extends Controller
 
         return redirect()->route('lapaks.show', $lapak)->with(
             'success',
-            "Kata sandi akun Admin Lapak '{$user->name}' berhasil diperbarui."
+            "Kata sandi akun Karyawan '{$user->name}' berhasil diperbarui."
         );
     }
 }

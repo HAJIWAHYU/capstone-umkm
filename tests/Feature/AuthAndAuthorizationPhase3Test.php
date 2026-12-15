@@ -319,6 +319,15 @@ class AuthAndAuthorizationPhase3Test extends TestCase
         $response->assertSee('Dashboard Owner');
         $response->assertSee('OWNER');
 
+        $employee = User::factory()->create(['role_id' => $this->adminLapakRole->id, 'is_active' => true]);
+        $this->actingAs($employee)->get('/admin-lapak/dashboard')
+            ->assertOk()
+            ->assertSee('Dashboard Karyawan')
+            ->assertSee('Ruang Kerja Karyawan')
+            ->assertDontSee('Admin Lapak')
+            ->assertDontSee('ADMIN_LAPAK');
+        $this->assertSame('Karyawan', $this->adminLapakRole->display_name);
+
         $member = User::factory()->create(['role_id' => $this->memberRole->id, 'is_active' => true]);
         $response = $this->actingAs($member)->get('/member/dashboard');
         $response->assertOk();

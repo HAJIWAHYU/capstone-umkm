@@ -92,7 +92,7 @@
                             <x-icon name="cart" />
                         </span>
                         <h3 class="mt-4 text-sm font-semibold text-gray-900">{{ __('Penjualan harian') }}</h3>
-                        <p class="mt-1.5 text-sm leading-relaxed text-gray-500">Kasir lapak cukup mengisi jumlah barang yang terjual setiap hari.</p>
+                        <p class="mt-1.5 text-sm leading-relaxed text-gray-500">Karyawan lapak cukup mengisi jumlah barang yang terjual setiap hari.</p>
                     </div>
 
                     <div class="card p-6">

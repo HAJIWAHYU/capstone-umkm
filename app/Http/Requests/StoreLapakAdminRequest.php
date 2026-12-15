@@ -38,9 +38,9 @@ class StoreLapakAdminRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'user_id.required_if' => 'Silakan pilih akun admin lapak yang ingin ditugaskan.',
-            'name.required_if' => 'Nama admin lapak wajib diisi.',
-            'email.required_if' => 'Email admin lapak wajib diisi.',
+            'user_id.required_if' => 'Silakan pilih akun karyawan yang ingin ditugaskan.',
+            'name.required_if' => 'Nama karyawan wajib diisi.',
+            'email.required_if' => 'Email karyawan wajib diisi.',
             'email.unique' => 'Email tersebut sudah terdaftar pada akun lain.',
             'password.required_if' => 'Kata sandi wajib diisi.',
             'password.min' => 'Kata sandi minimal 8 karakter.',

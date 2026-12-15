@@ -43,7 +43,7 @@ class LapakManagementTest extends TestCase
 
         $this->actingAs($owner)->get(route('lapaks.create'))
             ->assertOk()
-            ->assertSee('Sekalian buat akun Admin Lapak baru');
+            ->assertSee('Sekalian buat akun Karyawan baru');
 
         $response = $this->actingAs($owner)->post(route('lapaks.store'), [
             'lapak_name' => 'Lapak Pasar Baru',

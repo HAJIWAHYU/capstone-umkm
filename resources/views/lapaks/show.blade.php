@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <x-page-header title="{{ __('Lapak: :name', ['name' => $lapak->lapak_name]) }}"
-                       description="{{ __('Informasi cabang penjualan UMKM dan daftar admin kasir bertugas.') }}"
+                       description="{{ __('Informasi cabang penjualan UMKM dan daftar karyawan bertugas.') }}"
                        :back="$user->can('viewAny', App\Models\Lapak::class) ? route('lapaks.index') : route('dashboard')">
             @can('update', $lapak)
                 <x-slot name="actions">
@@ -46,7 +46,7 @@
                     <dt>{{ __('Input Stok Masuk') }}</dt>
                     <dd>
                         @if ($lapak->allow_direct_consignment)
-                            <span class="badge-info">{{ __('Langsung di Lapak (Admin Lapak)') }}</span>
+                            <span class="badge-info">{{ __('Langsung di Lapak (Karyawan)') }}</span>
                         @else
                             <span class="badge-neutral">{{ __('Diantar ke Pusat (Admin Base)') }}</span>
                         @endif
@@ -62,8 +62,8 @@
         @endif
 
         @can('manageAdmins', $lapak)
-            {{-- Daftar Admin Lapak Bertugas --}}
-            <x-card title="{{ __('Admin Lapak Bertugas') }}" description="{{ __('Daftar akun kasir yang ditugaskan di lapak ini.') }}" :padding="false">
+            {{-- Daftar Karyawan Bertugas --}}
+            <x-card title="{{ __('Karyawan Bertugas') }}" description="{{ __('Daftar akun karyawan yang ditugaskan di lapak ini.') }}" :padding="false">
                 <div class="table-wrap" x-data="{ resetUserId: {{ old('reset_user_id') ? (int) old('reset_user_id') : 'null' }} }">
                     <table class="table">
                         <thead>
@@ -149,8 +149,8 @@
                                 <tr>
                                     <td colspan="4" class="!p-0">
                                         <x-empty-state icon="users"
-                                                       title="{{ __('Belum ada admin lapak') }}"
-                                                       description="{{ __('Tambahkan akun admin lapak baru atau pilih admin yang sudah ada di bawah ini.') }}" />
+                                                       title="{{ __('Belum ada karyawan') }}"
+                                                       description="{{ __('Tambahkan akun karyawan baru atau pilih karyawan yang sudah ada di bawah ini.') }}" />
                                     </td>
                                 </tr>
                             @endforelse
@@ -159,31 +159,31 @@
                 </div>
             </x-card>
 
-            {{-- Form Tambah / Tugaskan Admin Lapak --}}
+            {{-- Form Tambah / Tugaskan Karyawan --}}
             <form method="POST"
                   action="{{ route('lapaks.admins.store', $lapak) }}"
                   x-data="{ mode: '{{ old('mode', 'new') }}' }">
                 @csrf
 
-                <x-card title="{{ __('Tambah atau Tugaskan Admin Lapak') }}" description="{{ __('Buat akun login Admin Lapak baru atau tugaskan admin yang sudah terdaftar.') }}">
+                <x-card title="{{ __('Tambah atau Tugaskan Karyawan') }}" description="{{ __('Buat akun login Karyawan baru atau tugaskan karyawan yang sudah terdaftar.') }}">
                     <div class="space-y-5">
                         {{-- Pilihan Mode --}}
                         <div class="flex flex-wrap gap-4">
                             <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-900">
                                 <input type="radio" name="mode" value="new" x-model="mode" class="text-brand-600 focus:ring-brand-500">
-                                <span>{{ __('Buat Akun Admin Baru') }}</span>
+                                <span>{{ __('Buat Akun Karyawan Baru') }}</span>
                             </label>
                             <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-900">
                                 <input type="radio" name="mode" value="existing" x-model="mode" class="text-brand-600 focus:ring-brand-500">
-                                <span>{{ __('Pilih Admin yang Sudah Ada') }}</span>
+                                <span>{{ __('Pilih Karyawan yang Sudah Ada') }}</span>
                             </label>
                         </div>
 
                         {{-- Mode: Akun Baru --}}
                         <div x-show="mode === 'new'" class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                             <div>
-                                <x-input-label for="name" :value="__('Nama Admin Lapak *')" />
-                                <x-text-input id="name" name="name" type="text" :value="old('name')" x-bind:required="mode === 'new'" placeholder="Contoh: Budi Kasir" />
+                                <x-input-label for="name" :value="__('Nama Karyawan *')" />
+                                <x-text-input id="name" name="name" type="text" :value="old('name')" x-bind:required="mode === 'new'" placeholder="Contoh: Budi" />
                                 <x-input-error :messages="$errors->get('name')" />
                             </div>
 
@@ -205,11 +205,11 @@
                             </div>
                         </div>
 
-                        {{-- Mode: Admin yang Sudah Ada --}}
+                        {{-- Mode: Karyawan yang Sudah Ada --}}
                         <div x-show="mode === 'existing'" x-cloak>
-                            <x-input-label for="user_id" :value="__('Pilih Akun Admin Lapak *')" />
+                            <x-input-label for="user_id" :value="__('Pilih Akun Karyawan *')" />
                             <select id="user_id" name="user_id" x-bind:required="mode === 'existing'" class="form-select">
-                                <option value="">{{ __('-- Pilih Admin Lapak --') }}</option>
+                                <option value="">{{ __('-- Pilih Karyawan --') }}</option>
                                 @foreach ($existingAdminLapaks as $adminUser)
                                     <option value="{{ $adminUser->id }}" {{ old('user_id') == $adminUser->id ? 'selected' : '' }}>
                                         {{ $adminUser->name }} ({{ $adminUser->email }})
@@ -237,7 +237,7 @@
                     </div>
 
                     <x-slot name="footer">
-                        <x-primary-button>{{ __('Simpan Admin Lapak') }}</x-primary-button>
+                        <x-primary-button>{{ __('Simpan Karyawan') }}</x-primary-button>
                     </x-slot>
                 </x-card>
             </form>
