@@ -9,6 +9,7 @@ use App\Models\DailySaleDetail;
 use App\Models\Lapak;
 use App\Models\Member;
 use App\Models\Product;
+use App\Models\ProductReturn;
 use App\Models\PromoRule;
 use App\Models\Role;
 use App\Models\User;
@@ -227,6 +228,111 @@ class Phase5DailySalesTest extends TestCase
             'end_date' => '2026-09-30',
             'is_active' => true,
         ]);
+    }
+
+    public function test_owner_sales_report_totals_include_normal_and_promo_sales_and_respect_filters(): void
+    {
+        $this->consignmentDetailA1->update(['quantity' => 60]);
+        $this->activePromo->update(['end_date' => '2026-11-30']);
+
+        foreach (range(1, 16) as $day) {
+            $sale = DailySale::create([
+                'lapak_id' => $this->lapakA->id,
+                'sale_date' => sprintf('2026-11-%02d', $day),
+                'recorded_by_user_id' => $this->adminLapakUserA->id,
+            ]);
+            $sale->details()->create([
+                'consignment_detail_id' => $this->consignmentDetailA1->id,
+                'normal_qty' => 2,
+                'normal_member_price_snapshot' => 20000,
+                'normal_owner_fee_snapshot' => 5000,
+                'normal_selling_price_snapshot' => 25000,
+                'promo_qty' => 1,
+                'promo_rule_id' => $this->activePromo->id,
+                'promo_member_price_snapshot' => 18000,
+                'promo_owner_fee_snapshot' => 4000,
+                'promo_selling_price_snapshot' => 22000,
+            ]);
+        }
+
+        $this->actingAs($this->ownerUser)->get(route('daily-sales.index'))
+            ->assertOk()
+            ->assertSee('Laporan Penjualan')
+            ->assertSee('Rp 1.152.000')
+            ->assertViewHas('dailyTrend', fn ($trend) => $trend->count() === 14);
+
+        $filter = ['lapak_id' => $this->lapakA->id, 'date_from' => '2026-11-16'];
+        $this->get(route('daily-sales.index', $filter))
+            ->assertOk()
+            ->assertSee('Rp 72.000')
+            ->assertSee('2 filter aktif')
+            ->assertSee('Rincian Transaksi');
+        $this->get(route('daily-sales.index', $filter + ['view' => 'transactions']))
+            ->assertOk()
+            ->assertSee('Ringkasan Laporan')
+            ->assertSee('Pencatat');
+    }
+
+    public function test_owner_consignment_report_groups_received_units_by_lapak(): void
+    {
+        $this->actingAs($this->ownerUser)->get(route('consignments.index', ['member_id' => $this->member->id]))
+            ->assertOk()
+            ->assertSee('Distribusi Barang per Lapak')
+            ->assertSee('45 pcs')
+            ->assertSeeInOrder(['Lapak Sudirman', '35 pcs', 'Lapak Thamrin', '10 pcs']);
+
+        $this->get(route('consignments.index', ['date_to' => '2026-10-27']))
+            ->assertOk()
+            ->assertSee('Belum ada data untuk filter ini.');
+        $this->get(route('consignments.index', ['view' => 'transactions']))
+            ->assertOk()
+            ->assertSee($this->consignment->consignment_number);
+
+        $this->actingAs($this->adminBaseUser)->get(route('consignments.index'))
+            ->assertOk()
+            ->assertSee('Terima Barang')
+            ->assertDontSee('Distribusi Barang per Lapak');
+    }
+
+    public function test_owner_return_report_separates_cancellation_counts_from_returned_units(): void
+    {
+        $fixtures = [
+            [ProductReturn::STATUS_DIAJUKAN_LAPAK, $this->consignmentDetailA1, 3],
+            [ProductReturn::STATUS_DITERIMA_BASE, $this->consignmentDetailA2, 2],
+            [ProductReturn::STATUS_SELESAI, $this->consignmentDetailB1, 1],
+            [ProductReturn::STATUS_DIBATALKAN, $this->consignmentDetailB1, 8],
+        ];
+
+        foreach ($fixtures as $index => [$status, $detail, $quantity]) {
+            $return = ProductReturn::create([
+                'return_number' => 'RET-OWNER-'.($index + 1),
+                'return_date' => '2026-10-29',
+                'lapak_id' => $detail->lapak_id,
+                'recorded_by_user_id' => $this->adminBaseUser->id,
+                'status' => $status,
+            ]);
+            $return->details()->create([
+                'consignment_detail_id' => $detail->id,
+                'quantity' => $quantity,
+                'reason' => 'Produk tidak terjual',
+            ]);
+        }
+
+        $this->actingAs($this->ownerUser)->get(route('returns.index'))
+            ->assertOk()
+            ->assertViewHas('returnCount', fn ($count) => (int) $count === 4)
+            ->assertViewHas('pendingCount', fn ($count) => (int) $count === 2)
+            ->assertSee('6 pcs')
+            ->assertSeeInOrder(['Produk dengan Retur Terbanyak', 'Kue Kastengel Spesial', '4 pcs', 'Nastar Keju Premium', '2 pcs'])
+            ->assertSeeInOrder(['Lapak dengan Retur Terbanyak', 'Lapak Sudirman', '5 pcs', 'Lapak Thamrin', '1 pcs']);
+
+        $this->get(route('returns.index', ['status' => ProductReturn::STATUS_DIBATALKAN]))
+            ->assertOk()
+            ->assertViewHas('quantity', 0);
+        $this->get(route('returns.index', ['status' => ProductReturn::STATUS_DIAJUKAN_LAPAK, 'view' => 'transactions']))
+            ->assertOk()
+            ->assertSee('RET-OWNER-1')
+            ->assertDontSee('RET-OWNER-4');
     }
 
     // ==========================================

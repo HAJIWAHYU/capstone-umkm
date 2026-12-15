@@ -8,8 +8,10 @@ use App\Models\Lapak;
 use App\Models\Member;
 use App\Models\Product;
 use App\Services\ConsignmentService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -63,23 +65,47 @@ class ConsignmentController extends Controller
             $query->whereDate('consignment_date', '<=', $dateTo);
         }
 
-        $consignments = $query->orderByDesc('consignment_date')
-            ->orderByDesc('id')
-            ->paginate(15)
-            ->withQueryString();
-
         $members = (! $user->isMember())
             ? Member::orderBy('name')->get()
             : collect();
 
-        return view('consignments.index', [
-            'consignments' => $consignments,
+        $filters = [
             'members' => $members,
             'search' => $search,
             'selectedMemberId' => $request->input('member_id'),
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
-        ]);
+        ];
+
+        if ($user->isOwner() && $request->query('view') !== 'transactions' && ! $request->query('page')) {
+            return view('consignments.owner-report', $filters + $this->ownerReport($query));
+        }
+
+        $consignments = $query->orderByDesc('consignment_date')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('consignments.index', $filters + ['consignments' => $consignments]);
+    }
+
+    private function ownerReport(Builder $consignments): array
+    {
+        $byLapak = DB::table('consignment_details')
+            ->whereIn('consignment_id', (clone $consignments)->select('id'))
+            ->join('lapaks', 'lapaks.id', '=', 'consignment_details.lapak_id')
+            ->selectRaw('lapaks.lapak_name as label, SUM(consignment_details.quantity) as value')
+            ->groupBy('lapaks.id', 'lapaks.lapak_name')
+            ->orderByDesc('value')
+            ->orderBy('lapaks.id')
+            ->get();
+
+        return [
+            'quantity' => $byLapak->sum('value'),
+            'lapakCount' => $byLapak->count(),
+            'consignmentCount' => $consignments->count(),
+            'lapakTotals' => $byLapak,
+        ];
     }
 
     /**

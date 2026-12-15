@@ -13,8 +13,10 @@ use App\Services\DailySaleService;
 use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -78,6 +80,24 @@ class DailySaleController extends Controller
             });
         }
 
+        $availableLapaks = match (true) {
+            $user->isOwner() || $user->isAdminBase() => Lapak::orderBy('lapak_name')->get(),
+            $user->isAdminLapak() => $user->lapaks()->orderBy('lapak_name')->get(),
+            default => collect(),
+        };
+
+        $filters = [
+            'availableLapaks' => $availableLapaks,
+            'selectedLapakId' => $request->input('lapak_id'),
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'search' => $search,
+        ];
+
+        if ($user->isOwner() && $request->query('view') !== 'transactions' && ! $request->query('page')) {
+            return view('daily_sales.owner-report', $filters + $this->ownerReport($query));
+        }
+
         $dailySales = $query->orderByDesc('sale_date')
             ->orderByDesc('id')
             ->paginate(15)
@@ -125,21 +145,42 @@ class DailySaleController extends Controller
             return $sale;
         });
 
-        // Daftar lapak untuk filter
-        $availableLapaks = match (true) {
-            $user->isOwner() || $user->isAdminBase() => Lapak::orderBy('lapak_name')->get(),
-            $user->isAdminLapak() => $user->lapaks()->orderBy('lapak_name')->get(),
-            default => collect(),
-        };
+        return view('daily_sales.index', $filters + ['dailySales' => $dailySales]);
+    }
 
-        return view('daily_sales.index', [
-            'dailySales' => $dailySales,
-            'availableLapaks' => $availableLapaks,
-            'selectedLapakId' => $request->input('lapak_id'),
-            'dateFrom' => $dateFrom,
-            'dateTo' => $dateTo,
-            'search' => $search,
-        ]);
+    private function ownerReport(Builder $sales): array
+    {
+        $amounts = DB::table('daily_sales_details')
+            ->joinSub((clone $sales)->select('id', 'sale_date', 'lapak_id'), 'sales', 'sales.id', '=', 'daily_sales_details.daily_sales_id')
+            ->selectRaw('SUM(normal_qty + promo_qty) as quantity')
+            ->selectRaw('SUM(normal_qty * normal_selling_price_snapshot + promo_qty * promo_selling_price_snapshot) as revenue');
+
+        $byLapak = (clone $amounts)
+            ->join('lapaks', 'lapaks.id', '=', 'sales.lapak_id')
+            ->addSelect('lapaks.lapak_name as label')
+            ->groupBy('lapaks.id', 'lapaks.lapak_name')
+            ->orderByDesc('revenue')
+            ->orderBy('lapaks.id')
+            ->get();
+
+        $dailyTrend = $amounts->addSelect('sales.sale_date')
+            ->groupBy('sales.sale_date')
+            ->orderByDesc('sales.sale_date')
+            ->limit(14)
+            ->get()
+            ->reverse()
+            ->map(fn ($day) => [
+                'label' => Carbon::parse($day->sale_date)->translatedFormat('d M Y'),
+                'value' => $day->revenue,
+            ]);
+
+        return [
+            'revenue' => $byLapak->sum('revenue'),
+            'quantity' => $byLapak->sum('quantity'),
+            'lapakCount' => $byLapak->count(),
+            'lapakTotals' => $byLapak->map(fn ($lapak) => ['label' => $lapak->label, 'value' => $lapak->revenue]),
+            'dailyTrend' => $dailyTrend,
+        ];
     }
 
     /**

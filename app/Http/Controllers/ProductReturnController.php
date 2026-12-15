@@ -9,8 +9,10 @@ use App\Models\Lapak;
 use App\Models\ProductReturn;
 use App\Services\ReturnService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -82,11 +84,6 @@ class ProductReturnController extends Controller
             });
         }
 
-        $returns = $query->orderByDesc('return_date')
-            ->orderByDesc('id')
-            ->paginate(15)
-            ->withQueryString();
-
         // Daftar lapak untuk filter
         $availableLapaks = match (true) {
             $user->isOwner() || $user->isAdminBase() => Lapak::orderBy('lapak_name')->get(),
@@ -94,15 +91,69 @@ class ProductReturnController extends Controller
             default => collect(),
         };
 
-        return view('returns.index', [
-            'returns' => $returns,
+        $filters = [
             'availableLapaks' => $availableLapaks,
             'selectedLapakId' => $request->input('lapak_id'),
             'selectedStatus' => $request->input('status'),
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
             'search' => $search,
-        ]);
+        ];
+
+        if ($user->isOwner() && $request->query('view') !== 'transactions' && ! $request->query('page')) {
+            return view('returns.owner-report', $filters + $this->ownerReport($query));
+        }
+
+        $returns = $query->orderByDesc('return_date')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('returns.index', $filters + ['returns' => $returns]);
+    }
+
+    private function ownerReport(Builder $returns): array
+    {
+        $statusCounts = (clone $returns)->toBase()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $items = DB::table('return_details')
+            ->joinSub(
+                (clone $returns)->where('status', '!=', ProductReturn::STATUS_DIBATALKAN)->select('id', 'lapak_id'),
+                'filtered_returns',
+                'filtered_returns.id',
+                '=',
+                'return_details.return_id'
+            )
+            ->selectRaw('SUM(return_details.quantity) as value');
+
+        $byLapak = (clone $items)
+            ->join('lapaks', 'lapaks.id', '=', 'filtered_returns.lapak_id')
+            ->addSelect('lapaks.lapak_name as label')
+            ->groupBy('lapaks.id', 'lapaks.lapak_name')
+            ->orderByDesc('value')
+            ->orderBy('lapaks.id')
+            ->get();
+
+        $byProduct = $items
+            ->join('consignment_details', 'consignment_details.id', '=', 'return_details.consignment_detail_id')
+            ->join('products', 'products.id', '=', 'consignment_details.product_id')
+            ->addSelect('products.product_name as label', 'products.product_code as note')
+            ->groupBy('products.id', 'products.product_name', 'products.product_code')
+            ->orderByDesc('value')
+            ->orderBy('products.id')
+            ->get();
+
+        return [
+            'statusCounts' => $statusCounts,
+            'returnCount' => $statusCounts->sum(),
+            'pendingCount' => $statusCounts->get(ProductReturn::STATUS_DIAJUKAN_LAPAK, 0) + $statusCounts->get(ProductReturn::STATUS_DITERIMA_BASE, 0),
+            'quantity' => $byLapak->sum('value'),
+            'lapakTotals' => $byLapak,
+            'productTotals' => $byProduct,
+        ];
     }
 
     /**
