@@ -326,6 +326,19 @@ class AuthAndAuthorizationPhase3Test extends TestCase
         $response->assertSee('MEMBER');
     }
 
+    public function test_owner_dashboard_sections_and_periods(): void
+    {
+        $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
+        $this->actingAs($owner)->get('/owner/dashboard?period=today')
+            ->assertOk()->assertViewHas('days', 1)->assertSee('Perlu Diperhatikan')
+            ->assertDontSee('Tarif Ongkir')->assertDontSee('Status Bagi Hasil Mitra');
+
+        foreach (['finance' => 'Status Bagi Hasil Mitra', 'lapak' => 'Performa Penjualan per Lapak', 'products' => 'Peringkat Produk'] as $section => $heading) {
+            $this->get("/owner/dashboard?section={$section}&period=7d")
+                ->assertOk()->assertViewHas('days', 7)->assertSee($heading)->assertDontSee('Perlu Diperhatikan');
+        }
+    }
+
     /**
      * 12. Logout: Mengakhiri sesi secara aman dan mengarahkan ke /.
      */

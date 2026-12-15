@@ -2,10 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\DailySale;
 use App\Models\DailySaleDetail;
 use App\Models\Lapak;
-use App\Models\Member;
 use App\Models\MemberDailyEarning;
 use App\Models\ProductReturn;
 use App\Models\Role;
@@ -40,12 +38,13 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $period = $request->query('period', '30d');
-        if (! in_array($period, ['7d', '30d', 'month'], true)) {
+        if (! in_array($period, ['today', '7d', '30d', 'month'], true)) {
             $period = '30d';
         }
 
         $endDate = now()->endOfDay();
         $startDate = match ($period) {
+            'today' => now()->startOfDay(),
             '7d' => now()->subDays(6)->startOfDay(),
             'month' => now()->startOfMonth()->startOfDay(),
             default => now()->subDays(29)->startOfDay(),
@@ -55,15 +54,27 @@ class DashboardController extends Controller
         $endDateStr = $endDate->toDateString();
 
         // KPI Periode: Omzet, Fee UMKM, Total Qty Terjual
-        $salesSummary = DailySaleDetail::query()
+        $summary = static fn ($from, $to) => DailySaleDetail::query()
             ->join('daily_sales', 'daily_sales.id', '=', 'daily_sales_details.daily_sales_id')
-            ->whereBetween('daily_sales.sale_date', [$startDateStr, $endDateStr])
+            ->whereBetween('daily_sales.sale_date', [$from, $to])
             ->selectRaw('
                 COALESCE(SUM(daily_sales_details.normal_qty + daily_sales_details.promo_qty), 0) as total_qty,
                 COALESCE(SUM((daily_sales_details.normal_qty * daily_sales_details.normal_selling_price_snapshot) + (daily_sales_details.promo_qty * daily_sales_details.promo_selling_price_snapshot)), 0) as total_revenue,
                 COALESCE(SUM((daily_sales_details.normal_qty * daily_sales_details.normal_owner_fee_snapshot) + (daily_sales_details.promo_qty * daily_sales_details.promo_owner_fee_snapshot)), 0) as total_owner_fee
             ')
             ->first();
+
+        $salesSummary = $summary($startDateStr, $endDateStr);
+        $days = (int) $startDate->diffInDays($endDate->copy()->startOfDay()) + 1;
+        $previous = $summary(
+            $startDate->copy()->subDays($days)->toDateString(),
+            $startDate->copy()->subDay()->toDateString()
+        );
+        $growth = [];
+        foreach (['total_revenue', 'total_owner_fee', 'total_qty'] as $metric) {
+            $base = (float) $previous->$metric;
+            $growth[$metric] = $base > 0 ? round(($salesSummary->$metric / $base - 1) * 100, 1) : null;
+        }
 
         // KPI Keuangan & Operasional (Live)
         $unpaidAmount = (float) MemberDailyEarning::query()
@@ -78,8 +89,9 @@ class DashboardController extends Controller
             ->where('payment_status', MemberDailyEarning::STATUS_BELUM_DIBAYAR)
             ->count();
 
-        $activeLapaksCount = Lapak::where('is_active', true)->count();
-        $activeMembersCount = Member::where('is_active', true)->count();
+        $missingLapaks = Lapak::where('is_active', true)
+            ->whereDoesntHave('dailySales', fn ($query) => $query->whereDate('sale_date', $endDateStr))
+            ->orderBy('lapak_name')->get(['id', 'lapak_name']);
         $pendingReturnsCount = ProductReturn::where('status', ProductReturn::STATUS_DIAJUKAN_LAPAK)->count();
 
         // Chart 1: Tren Penjualan & Fee UMKM Harian
@@ -130,21 +142,14 @@ class DashboardController extends Controller
             ->whereBetween('daily_sales.sale_date', [$startDateStr, $endDateStr])
             ->groupBy('products.id', 'products.product_code', 'products.product_name')
             ->orderByDesc(DB::raw('SUM(daily_sales_details.normal_qty + daily_sales_details.promo_qty)'))
-            ->limit(5)
+            ->orderBy('products.id')
+            ->when($request->query('section') !== 'products', fn ($query) => $query->limit(5))
             ->selectRaw('
                 products.product_code,
                 products.product_name,
                 COALESCE(SUM(daily_sales_details.normal_qty + daily_sales_details.promo_qty), 0) as total_qty,
                 COALESCE(SUM((daily_sales_details.normal_qty * daily_sales_details.normal_selling_price_snapshot) + (daily_sales_details.promo_qty * daily_sales_details.promo_selling_price_snapshot)), 0) as revenue
             ')
-            ->get();
-
-        // Tabel 2: 5 Laporan Penjualan Terbaru
-        $recentSales = DailySale::query()
-            ->with(['lapak', 'details'])
-            ->latest('sale_date')
-            ->latest('id')
-            ->limit(5)
             ->get();
 
         return view('dashboards.owner', [
@@ -156,9 +161,6 @@ class DashboardController extends Controller
                 'total_qty' => (int) ($salesSummary->total_qty ?? 0),
                 'unpaid_amount' => $unpaidAmount,
                 'unpaid_count' => $unpaidCount,
-                'paid_amount' => $paidAmount,
-                'active_lapaks' => $activeLapaksCount,
-                'active_members' => $activeMembersCount,
                 'pending_returns' => $pendingReturnsCount,
             ],
             'charts' => [
@@ -178,7 +180,15 @@ class DashboardController extends Controller
                 ],
             ],
             'topProducts' => $topProducts,
-            'recentSales' => $recentSales,
+            'growth' => $growth,
+            'days' => $days,
+            'missingLapaks' => $missingLapaks,
+            'section' => match ($request->query('section')) {
+                'finance' => 'finance',
+                'lapak' => 'lapak',
+                'products' => 'products',
+                default => 'dashboard',
+            },
         ]);
     }
 

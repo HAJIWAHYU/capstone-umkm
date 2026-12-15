@@ -1,75 +1,42 @@
 <x-app-layout>
+    @php
+        $title = match ($section) {
+            'finance' => 'Pendapatan UMKM',
+            'lapak' => 'Performa Lapak',
+            'products' => 'Performa Produk',
+            default => 'Dashboard Owner',
+        };
+        $rupiah = fn ($value) => 'Rp '.number_format($value, 0, ',', '.');
+        $comparison = fn ($value) => $value === null
+            ? 'Nilai periode sebelumnya nol'
+            : ($value > 0 ? '+' : '').number_format($value, 1, ',', '.').'% dari '.$days.' hari sebelumnya';
+    @endphp
     <x-slot name="header">
-        <x-page-header title="{{ __('Dashboard Owner') }}"
-                       description="{{ __('Selamat datang, :name. Ringkasan pemantauan omzet, fee UMKM, lapak, dan status bagi hasil mitra.', ['name' => $user->name]) }}">
-            <x-slot name="actions">
-                <span class="badge-neutral">{{ __('OWNER · MODE PANTAU') }}</span>
-                <a href="{{ route('daily-sales.index') }}" class="btn-secondary">
-                    <x-icon name="chart" /> {{ __('Lihat Penjualan') }}
-                </a>
-                <a href="{{ route('settlements.index') }}" class="btn-primary">
-                    <x-icon name="wallet" /> {{ __('Tagihan Siap Bayar') }}
-                </a>
-            </x-slot>
-        </x-page-header>
+        <x-page-header :title="$title" description="Ringkasan performa bisnis UMKM" />
     </x-slot>
 
-    {{-- Filter Periode --}}
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-gray-600">
-            {{ __('Menampilkan performa penjualan untuk periode:') }}
-            <span class="font-semibold text-gray-900">
-                @if ($period === '7d')
-                    {{ __('7 Hari Terakhir') }}
-                @elseif ($period === 'month')
-                    {{ __('Bulan Ini') }}
-                @else
-                    {{ __('30 Hari Terakhir') }}
-                @endif
-            </span>
-        </p>
+    <nav aria-label="Periode penjualan" class="flex flex-wrap gap-2">
+        @foreach (['today' => 'Hari Ini', '7d' => '7 Hari', '30d' => '30 Hari', 'month' => 'Bulan Ini'] as $key => $label)
+            <a href="{{ route('owner.dashboard', ['period' => $key, 'section' => $section]) }}"
+               @if ($period === $key) aria-current="true" @endif
+               class="rounded-lg px-3 py-2 text-sm font-semibold {{ $period === $key ? 'bg-brand-600 text-white' : 'bg-white text-gray-700 hover:bg-brand-50' }}">
+                {{ $label }}
+            </a>
+        @endforeach
+    </nav>
 
-        <div class="inline-flex rounded-lg border border-gray-200 bg-white p-1 shadow-xs">
-            @foreach (['7d' => __('7 Hari'), '30d' => __('30 Hari'), 'month' => __('Bulan Ini')] as $key => $label)
-                <a href="{{ route('owner.dashboard', ['period' => $key]) }}"
-                   class="rounded-md px-3 py-1.5 text-xs font-semibold transition {{ $period === $key ? 'bg-brand-600 text-white shadow-xs' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900' }}">
-                    {{ $label }}
-                </a>
-            @endforeach
-        </div>
-    </div>
-
-    {{-- Kartu Ringkasan KPI --}}
-    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <x-stat-card :label="__('Total Omzet Penjualan')"
-                     :value="'Rp ' . number_format($kpis['total_revenue'], 0, ',', '.')"
-                     :hint="__(':qty item terjual pada periode ini', ['qty' => number_format($kpis['total_qty'], 0, ',', '.')])"
-                     icon="chart" tone="brand" />
-
-        <x-stat-card :label="__('Total Fee UMKM (Owner)')"
-                     :value="'Rp ' . number_format($kpis['total_owner_fee'], 0, ',', '.')"
-                     :hint="__('Akumulasi margin fee UMKM dari penjualan')"
-                     icon="banknotes" />
-
-        <x-stat-card :label="__('Tagihan Mitra Belum Dibayar')"
-                     :value="'Rp ' . number_format($kpis['unpaid_amount'], 0, ',', '.')"
-                     :hint="__(':count tagihan harian menunggu pencairan', ['count' => $kpis['unpaid_count']])"
-                     icon="wallet"
-                     :tone="$kpis['unpaid_amount'] > 0 ? 'warning' : 'neutral'"
-                     :href="route('settlements.index')"
-                     :action="__('Lihat Tagihan')" />
-
-        <x-stat-card :label="__('Lapak & Mitra Aktif')"
-                     :value="$kpis['active_lapaks'] . ' Lapak · ' . $kpis['active_members'] . ' Mitra'"
-                     :hint="$kpis['pending_returns'] > 0 ? __(':count retur menunggu konfirmasi base', ['count' => $kpis['pending_returns']]) : __('Tidak ada retur tertunda')"
-                     icon="store"
-                     :tone="$kpis['pending_returns'] > 0 ? 'danger' : 'neutral'" />
-    </section>
-
-    {{-- Grafik Utama --}}
-    <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {{-- Tren Omzet & Fee UMKM Harian --}}
-        <div class="card p-5 lg:col-span-2">
+    @if (in_array($section, ['dashboard', 'finance']))
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <x-stat-card label="Total Omzet" :value="$rupiah($kpis['total_revenue'])"
+                :hint="$comparison($growth['total_revenue'])" icon="chart" tone="brand" />
+            <x-stat-card label="Pendapatan UMKM (Fee)" :value="$rupiah($kpis['total_owner_fee'])"
+                :hint="$comparison($growth['total_owner_fee'])" icon="banknotes" />
+            <x-stat-card label="Belum Dibayar ke Member" :value="$rupiah($kpis['unpaid_amount'])"
+                :hint="$kpis['unpaid_count'].' tagihan dari semua periode'" icon="wallet" tone="warning" />
+            <x-stat-card label="Produk Terjual" :value="number_format($kpis['total_qty'], 0, ',', '.').' pcs'"
+                :hint="$comparison($growth['total_qty'])" icon="cube" />
+        </section>
+        <div class="card p-5">
             <div class="mb-4 flex items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-semibold text-gray-900">{{ __('Tren Omzet & Fee UMKM Harian') }}</h2>
@@ -80,11 +47,13 @@
                 <canvas id="ownerTrendChart"></canvas>
             </div>
         </div>
+    @endif
 
+    @if ($section === 'finance')
         {{-- Status Pembayaran Mitra --}}
         <div class="card p-5">
             <div class="mb-4">
-                <h2 class="text-base font-semibold text-gray-900">{{ __('Status Bagi Hasil Mitra') }}</h2>
+                <h2 class="text-base font-semibold text-gray-900">{{ __('Status Bagi Hasil Mitra (Semua Periode)') }}</h2>
                 <p class="text-xs text-gray-500">{{ __('Perbandingan total nominal sudah dibayar vs belum dibayar') }}</p>
             </div>
             @if ($charts['settlement']['paid'] > 0 || $charts['settlement']['unpaid'] > 0)
@@ -107,37 +76,26 @@
                 </div>
             @endif
         </div>
-    </section>
-
-    {{-- Grafik Performa Per Lapak --}}
-    <section class="card p-5">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-                <h2 class="text-base font-semibold text-gray-900">{{ __('Performa Penjualan per Lapak') }}</h2>
-                <p class="text-xs text-gray-500">{{ __('Perbandingan total omzet masing-masing lapak pada periode terpilih') }}</p>
-            </div>
-            <a href="{{ route('lapaks.index') }}" class="text-xs font-semibold text-brand-700 hover:text-brand-900">
-                {{ __('Lihat Semua Lapak') }} &rarr;
-            </a>
-        </div>
-        @if (count($charts['lapak']['labels']) > 0)
-            <div class="relative h-72 w-full">
-                <canvas id="ownerLapakChart"></canvas>
-            </div>
-        @else
-            <div class="flex h-48 items-center justify-center text-sm text-gray-500">
-                {{ __('Belum ada penjualan tercatat pada periode ini.') }}
+    @else
+    <section class="grid grid-cols-1 gap-6 {{ $section === 'dashboard' ? 'lg:grid-cols-2' : '' }}">
+        @if ($section !== 'products')
+            <div class="card min-w-0 p-5">
+                <h2 class="mb-4 font-semibold text-gray-900">Performa Penjualan per Lapak</h2>
+                @if (count($charts['lapak']['labels']))
+                    <div class="relative w-full" style="height: {{ max(260, count($charts['lapak']['labels']) * 44) }}px">
+                        <canvas id="ownerLapakChart"></canvas>
+                    </div>
+                @else
+                    <p class="text-sm text-gray-500">Belum ada penjualan pada periode ini.</p>
+                @endif
             </div>
         @endif
-    </section>
-
-    {{-- Tabel Ringkasan Pantauan --}}
-    <section class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        @if ($section !== 'lapak')
         {{-- Top 5 Produk Terlaris --}}
         <div class="card overflow-hidden">
             <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
                 <div>
-                    <h2 class="text-base font-semibold text-gray-900">{{ __('Top 5 Produk Terlaris') }}</h2>
+                    <h2 class="text-base font-semibold text-gray-900">{{ $section === 'products' ? 'Peringkat Produk' : 'Top 5 Produk Terlaris' }}</h2>
                     <p class="text-xs text-gray-500">{{ __('Berdasarkan jumlah item terjual pada periode terpilih') }}</p>
                 </div>
                 <a href="{{ route('products.index') }}" class="text-xs font-semibold text-brand-700 hover:text-brand-900">
@@ -178,58 +136,33 @@
                 </table>
             </div>
         </div>
-
-        {{-- 5 Laporan Penjualan Terbaru --}}
-        <div class="card overflow-hidden">
-            <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-                <div>
-                    <h2 class="text-base font-semibold text-gray-900">{{ __('Laporan Penjualan Terbaru') }}</h2>
-                    <p class="text-xs text-gray-500">{{ __('5 pencatatan penjualan harian terakhir dari semua lapak') }}</p>
-                </div>
-                <a href="{{ route('daily-sales.index') }}" class="text-xs font-semibold text-brand-700 hover:text-brand-900">
-                    {{ __('Semua') }} &rarr;
-                </a>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead class="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
-                        <tr>
-                            <th class="px-5 py-3">{{ __('Tanggal') }}</th>
-                            <th class="px-5 py-3">{{ __('Lapak') }}</th>
-                            <th class="px-5 py-3 text-right">{{ __('Qty') }}</th>
-                            <th class="px-5 py-3 text-right">{{ __('Total Omzet') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 bg-white">
-                        @forelse ($recentSales as $sale)
-                            <tr class="hover:bg-gray-50">
-                                <td class="px-5 py-3 whitespace-nowrap text-gray-700">
-                                    <a href="{{ route('daily-sales.show', $sale) }}" class="font-medium text-brand-700 hover:underline">
-                                        {{ $sale->sale_date?->translatedFormat('d M Y') }}
-                                    </a>
-                                </td>
-                                <td class="px-5 py-3 text-gray-900">
-                                    {{ $sale->lapak?->lapak_name ?? '-' }}
-                                </td>
-                                <td class="px-5 py-3 text-right font-medium text-gray-900 tabular-nums">
-                                    {{ number_format($sale->total_quantity, 0, ',', '.') }}
-                                </td>
-                                <td class="px-5 py-3 text-right font-semibold text-gray-900 tabular-nums">
-                                    Rp {{ number_format($sale->total_selling_amount, 0, ',', '.') }}
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" class="px-5 py-8 text-center text-gray-500">
-                                    {{ __('Belum ada laporan penjualan tercatat.') }}
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        @endif
     </section>
+    @endif
+
+    @if ($section === 'dashboard')
+        <section class="card p-5">
+            <h2 class="mb-4 font-semibold text-gray-900">Perlu Diperhatikan &middot; Saat Ini</h2>
+            <div class="grid gap-4 text-sm text-brand-700 lg:grid-cols-3">
+                <a class="hover:underline" href="{{ route('settlements.index') }}">
+                    {{ $kpis['unpaid_count'] }} tagihan belum dibayar &rarr;
+                </a>
+                <a class="hover:underline" href="{{ route('returns.index', ['status' => \App\Models\ProductReturn::STATUS_DIAJUKAN_LAPAK]) }}">
+                    {{ $kpis['pending_returns'] }} retur menunggu konfirmasi &rarr;
+                </a>
+                <details>
+                    <summary class="cursor-pointer">{{ $missingLapaks->count() }} lapak aktif tanpa laporan hari ini</summary>
+                    <ul class="mt-2 space-y-2">
+                        @forelse ($missingLapaks as $lapak)
+                            <li><a class="hover:underline" href="{{ route('lapaks.show', $lapak) }}">{{ $lapak->lapak_name }}</a></li>
+                        @empty
+                            <li>Tidak ada lapak yang perlu diperiksa.</li>
+                        @endforelse
+                    </ul>
+                </details>
+            </div>
+        </section>
+    @endif
 
     @push('scripts')
         <script>
@@ -341,6 +274,7 @@
                             }]
                         },
                         options: {
+                            indexAxis: 'y',
                             responsive: true,
                             maintainAspectRatio: false,
                             plugins: {
@@ -349,13 +283,13 @@
                                     callbacks: {
                                         label: (ctx) => {
                                             const qty = lapakData.quantities[ctx.dataIndex] ?? 0;
-                                            return 'Omzet: ' + formatRupiah(ctx.parsed.y) + ' (' + qty + ' item)';
+                                            return 'Omzet: ' + formatRupiah(ctx.parsed.x) + ' (' + qty + ' item)';
                                         }
                                     }
                                 }
                             },
                             scales: {
-                                y: {
+                                x: {
                                     beginAtZero: true,
                                     ticks: {
                                         callback: (value) => formatRupiah(value)

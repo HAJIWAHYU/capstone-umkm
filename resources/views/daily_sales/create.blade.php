@@ -59,6 +59,8 @@
                  this.products.forEach(item => {
                      this.entries[item.key] = {
                          key: item.key,
+                         stock: item.available_stock,
+                         limited: false,
                          normal_qty: 0,
                          promo_qty: 0,
                          promo_rule_id: '',
@@ -81,7 +83,26 @@
                              }
                          }
                      });
+                     Object.values(this.entries).forEach(entry => {
+                         const normal = entry.normal_qty;
+                         const promo = entry.promo_qty;
+                         entry.normal_qty = Math.min(entry.stock, Math.max(0, normal));
+                         entry.promo_qty = Math.min(entry.stock - entry.normal_qty, Math.max(0, promo));
+                         entry.limited = normal !== entry.normal_qty || promo !== entry.promo_qty;
+                         this.onPromoQtyChange(entry.key);
+                     });
                  @endif
+             },
+             updateQty(key, field, input) {
+                 const entry = this.entries[key];
+                 const other = field === 'normal_qty' ? 'promo_qty' : 'normal_qty';
+                 const remaining = entry.stock - entry[other];
+                 const requested = Number(input.value);
+                 const qty = Math.min(remaining, Math.max(0, Math.trunc(requested)));
+                 entry.limited = requested > remaining;
+                 entry[field] = qty;
+                 if (input.value !== '') input.value = qty;
+                 if (field === 'promo_qty') this.onPromoQtyChange(key);
              },
              onPromoQtyChange(key) {
                  const entry = this.entries[key];
@@ -155,11 +176,10 @@
                      const promoRuleId = entry.promo_rule_id || this.defaultPromoRuleId;
                      const promoMemberReduction = Math.max(0, parseFloat(entry.promo_member_reduction) || 0);
 
-                     prod.batches.forEach((batch, idx) => {
+                     prod.batches.forEach(batch => {
                          if (remNormal + remPromo <= 0) return;
 
-                         const isLastBatch = idx === prod.batches.length - 1;
-                         let capacity = isLastBatch ? (remNormal + remPromo) : batch.available_stock;
+                         let capacity = batch.available_stock;
 
                          const takeNormal = Math.min(remNormal, capacity);
                          remNormal -= takeNormal;
@@ -306,6 +326,8 @@
 
                                         <td class="money text-right font-medium text-gray-900">
                                             {{ $prod['available_stock'] }}
+                                            <span x-show="entries['{{ $key }}'].limited" x-cloak role="status"
+                                                  class="block text-xs text-amber-800">Batas stok tercapai</span>
                                         </td>
 
                                         <td class="money text-right">
@@ -314,9 +336,10 @@
 
                                         <td class="text-center">
                                             <input type="number"
-                                                   x-model.number="entries['{{ $key }}'].normal_qty"
+                                                   :value="entries['{{ $key }}'].normal_qty"
+                                                   @input="updateQty('{{ $key }}', 'normal_qty', $el)"
                                                    min="0"
-                                                   max="{{ $prod['available_stock'] }}"
+                                                   :max="{{ $prod['available_stock'] }} - entries['{{ $key }}'].promo_qty"
                                                    step="1"
                                                    placeholder="0"
                                                    aria-label="{{ __('Qty normal') }} {{ $prod['product_name'] }}"
@@ -325,10 +348,10 @@
 
                                         <td class="text-center">
                                             <input type="number"
-                                                   x-model.number="entries['{{ $key }}'].promo_qty"
-                                                   @input="onPromoQtyChange('{{ $key }}')"
+                                                   :value="entries['{{ $key }}'].promo_qty"
+                                                   @input="updateQty('{{ $key }}', 'promo_qty', $el)"
                                                    min="0"
-                                                   max="{{ $prod['available_stock'] }}"
+                                                   :max="{{ $prod['available_stock'] }} - entries['{{ $key }}'].normal_qty"
                                                    step="1"
                                                    placeholder="0"
                                                    :disabled="promoRules.length === 0"

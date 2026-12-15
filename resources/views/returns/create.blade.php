@@ -29,6 +29,8 @@
                      this.entries[item.id] = {
                          consignment_detail_id: item.id,
                          quantity: 0,
+                         stock: item.available_stock,
+                         limited: false,
                          reason: 'Produk tidak terjual'
                      };
                  });
@@ -37,11 +39,18 @@
                      const oldItems = {{ json_encode(old('items')) }};
                      Object.values(oldItems).forEach(oldItem => {
                          if (this.entries[oldItem.consignment_detail_id]) {
-                             this.entries[oldItem.consignment_detail_id].quantity = parseInt(oldItem.quantity) || 0;
+                             this.setQuantity(oldItem.consignment_detail_id, oldItem.quantity);
                              this.entries[oldItem.consignment_detail_id].reason = oldItem.reason || 'Produk tidak terjual';
                          }
                      });
                  @endif
+             },
+             setQuantity(id, value, input = null) {
+                 const entry = this.entries[id];
+                 const requested = Number(value) || 0;
+                 entry.limited = requested > entry.stock;
+                 entry.quantity = Math.min(entry.stock, Math.max(0, Math.trunc(requested)));
+                 if (input && value !== '') input.value = entry.quantity;
              },
              get activeItems() {
                  return Object.values(this.entries).filter(e => (parseInt(e.quantity) || 0) > 0);
@@ -165,11 +174,17 @@
                                                 <input type="number"
                                                        data-item-id="{{ $detail->id }}"
                                                        name="items[{{ $index }}][quantity]"
-                                                       x-model.number="entries[{{ $detail->id }}].quantity"
+                                                       :value="entries[{{ $detail->id }}].quantity"
+                                                       @input="setQuantity({{ $detail->id }}, $el.value, $el)"
+                                                       step="1"
                                                        min="0"
                                                        max="{{ $detail->available_stock }}"
                                                        class="form-input w-24 text-right tabular-nums"
                                                        placeholder="0" />
+                                                <span x-cloak x-show="entries[{{ $detail->id }}].limited" role="status"
+                                                      class="block text-xs text-amber-800">
+                                                    Maksimal {{ $detail->available_stock }} pcs
+                                                </span>
                                             </td>
                                             <td>
                                                 <input type="text"

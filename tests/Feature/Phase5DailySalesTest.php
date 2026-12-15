@@ -516,6 +516,12 @@ class Phase5DailySalesTest extends TestCase
         $response = $this->actingAs($this->adminLapakUserA)->post('/daily-sales', $payload);
         $response->assertSessionHasErrors('stock_error');
 
+        // Masing-masing jumlah valid, tetapi total 21 melebihi stok 20.
+        $payload['items'][0]['normal_qty'] = 15;
+        $payload['items'][0]['promo_qty'] = 6;
+        $payload['items'][0]['promo_rule_id'] = $this->activePromo->id;
+        $this->post('/daily-sales', $payload)->assertSessionHasErrors('stock_error');
+
         $this->assertDatabaseMissing('daily_sales', ['lapak_id' => $this->lapakA->id]);
     }
 
