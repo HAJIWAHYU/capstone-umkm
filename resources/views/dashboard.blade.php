@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <x-page-header title="{{ __('Dashboard') }}" description="{{ __('Selamat datang di UMKM Bersama.') }}" />
+        <x-page-header title="{{ __('Dashboard') }}" description="{{ __('Selamat datang di :name.', ['name' => config('app.display_name')]) }}" />
     </x-slot>
 
     <x-card>

@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'UMKM Bersama') }}</title>
+        <title>{{ config('app.display_name') }}</title>
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet" />
@@ -23,7 +23,7 @@
                         <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
                             <x-application-logo class="h-5 w-5" />
                         </span>
-                        UMKM Bersama
+                        {{ config('app.display_name') }}
                     </a>
                     <button type="button" @click="sidebarOpen = true" class="btn-primary btn-sm">
                         <x-icon name="menu" /> {{ __('Menu') }}
@@ -58,7 +58,7 @@
                 </main>
 
                 <footer class="px-4 py-6 text-center text-xs text-gray-500 sm:px-6 lg:px-8">
-                    &copy; {{ date('Y') }} {{ config('app.name', 'UMKM Bersama') }}
+                    &copy; {{ date('Y') }} {{ config('app.display_name') }}
                 </footer>
             </div>
         </div>

@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{{ config('app.name', 'UMKM Bersama') }} — Sistem Konsinyasi &amp; Bagi Hasil</title>
+        <title>{{ config('app.display_name') }} — Sistem Konsinyasi &amp; Bagi Hasil</title>
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
@@ -21,7 +21,7 @@
                     <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white">
                         <x-application-logo class="h-4 w-4" />
                     </span>
-                    <span class="text-sm font-semibold">{{ config('app.name', 'UMKM Bersama') }}</span>
+                    <span class="text-sm font-semibold">{{ config('app.display_name') }}</span>
                 </a>
 
                 <div class="flex items-center gap-2">
@@ -109,7 +109,7 @@
         <!-- Footer -->
         <footer class="border-t border-gray-100">
             <div class="mx-auto max-w-6xl px-4 py-6 text-center text-xs text-gray-500 sm:px-6 lg:px-8">
-                &copy; {{ date('Y') }} {{ config('app.name', 'UMKM Bersama') }}
+                &copy; {{ date('Y') }} {{ config('app.display_name') }}
             </div>
         </footer>
 

@@ -16,7 +16,7 @@
             <x-application-logo class="h-5 w-5" />
         </span>
         <span class="leading-tight">
-            <span class="block text-sm font-bold text-gray-900">UMKM Bersama</span>
+            <span class="block text-sm font-bold text-gray-900">{{ config('app.display_name') }}</span>
             <span class="block pr-16 text-xs text-gray-600 lg:pr-0">Titip Jual &amp; Kasir</span>
         </span>
     </a>

@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'UMKM Bersama') }}</title>
+        <title>{{ config('app.display_name') }}</title>
 
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap" rel="stylesheet" />
@@ -19,7 +19,7 @@
                     <x-application-logo class="h-5 w-5" />
                 </span>
                 <span class="text-center">
-                    <span class="block text-base font-semibold text-gray-900">UMKM Bersama</span>
+                    <span class="block text-base font-semibold text-gray-900">{{ config('app.display_name') }}</span>
                     <span class="block text-xs text-gray-500">Sistem Konsinyasi &amp; Bagi Hasil</span>
                 </span>
             </a>

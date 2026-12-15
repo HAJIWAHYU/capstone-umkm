@@ -314,7 +314,7 @@
     <main class="sheet">
         <header class="head">
             <div>
-                <div class="brand">UMKM Bersama</div>
+                <div class="brand">{{ config('app.display_name') }}</div>
                 <div class="brand-sub">Sistem Titip Jual &amp; Bagi Hasil Mitra</div>
                 <div class="brand-sub">Base Operasional Pusat</div>
             </div>
