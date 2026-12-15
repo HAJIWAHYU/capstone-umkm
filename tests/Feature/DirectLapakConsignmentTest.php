@@ -85,6 +85,11 @@ class DirectLapakConsignmentTest extends TestCase
         // Melihat menu Barang Masuk di dashboard dan hanya Lapak Megaasri di dropdown create
         $this->actingAs($adminMegaasri)->get(route('admin-lapak.dashboard'))
             ->assertOk()
+            ->assertSee('Lapak Megaasri')
+            ->assertSee('Perumahan Megaasri')
+            ->assertSee('Bebas Ongkir')
+            ->assertSee('Seterusnya')
+            ->assertSee('href="'.route('lapaks.show', $this->lapakMegaasri).'"', false)
             ->assertSee('Barang Masuk');
 
         $this->actingAs($adminMegaasri)->get(route('consignments.create'))
@@ -160,6 +165,8 @@ class DirectLapakConsignmentTest extends TestCase
 
         $this->actingAs($adminRegular)->get(route('admin-lapak.dashboard'))
             ->assertOk()
+            ->assertSee('Lapak Sudirman')
+            ->assertSee('Ada Ongkir')
             ->assertDontSee('Barang Masuk');
 
         $this->actingAs($adminRegular)->get(route('consignments.index'))->assertForbidden();
