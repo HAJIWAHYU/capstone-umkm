@@ -38,7 +38,7 @@ class ProductPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -46,7 +46,7 @@ class ProductPolicy
      */
     public function update(User $user, Product $product): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -54,6 +54,6 @@ class ProductPolicy
      */
     public function delete(User $user, Product $product): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 }

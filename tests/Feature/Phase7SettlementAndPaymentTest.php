@@ -172,7 +172,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         UserLapak::create([
             'user_id' => $this->adminLapakUser->id,
             'lapak_id' => $this->lapakA->id,
-            'start_date' => now()->subDays(10)->toDateString(),
+            'start_date' => '2026-10-25',
             'end_date' => null,
             'is_active' => true,
         ]);
@@ -180,7 +180,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         UserLapak::create([
             'user_id' => $this->adminLapakUser->id,
             'lapak_id' => $this->lapakB->id,
-            'start_date' => now()->subDays(10)->toDateString(),
+            'start_date' => '2026-10-25',
             'end_date' => null,
             'is_active' => true,
         ]);
@@ -251,6 +251,15 @@ class Phase7SettlementAndPaymentTest extends TestCase
         $response->assertOk();
         $response->assertSee('Settlement — Tagihan Siap Dicairkan');
         $response->assertSee($this->memberA->name);
+        $response->assertDontSee('Bayar Sekaligus (Batch)');
+        $response->assertDontSee('Cairkan Tagihan Ini');
+        $this->get(route('payments.create'))->assertForbidden();
+        $this->post(route('payments.store'), [
+            'member_id' => $this->memberA->id,
+            'earning_ids' => [$earning->id],
+            'payment_date' => now()->toDateString(),
+            'payment_method' => 'TRANSFER',
+        ])->assertForbidden();
         $response->assertSee('Rp' . number_format((float) $earning->net_earning, 0, ',', '.'));
     }
 
@@ -316,7 +325,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         // 10 pcs Siti @ base 10.000 = 100.000. Ongkir Lapak A 10 pcs = 5.000. Net = 95.000
         [$earning] = $this->createEarningForMember($this->memberA, $this->productA, $this->lapakA, 10);
 
-        $response = $this->actingAs($this->ownerUser)->post(route('payments.store'), [
+        $response = $this->actingAs($this->adminBaseUser)->post(route('payments.store'), [
             'member_id' => $this->memberA->id,
             'earning_ids' => [$earning->id],
             'payment_date' => '2026-10-26',
@@ -343,7 +352,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         // Earning 2: 5 pcs Siti di Lapak B (tanpa ongkir) = 5 * 10.000 = 50.000
         [$earning2] = $this->createEarningForMember($this->memberA, $this->productA, $this->lapakB, 5, '2026-10-26');
 
-        $response = $this->actingAs($this->ownerUser)->post(route('payments.store'), [
+        $response = $this->actingAs($this->adminBaseUser)->post(route('payments.store'), [
             'member_id' => $this->memberA->id,
             'earning_ids' => [$earning1->id, $earning2->id],
             'payment_date' => '2026-10-27',
@@ -369,7 +378,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         [$earningB] = $this->createEarningForMember($this->memberB, $this->productB, $this->lapakA, 10, '2026-10-26');
 
         // Coba bayar earning A dan earning B sekaligus dalam satu transaksi member A
-        $response = $this->actingAs($this->ownerUser)->post(route('payments.store'), [
+        $response = $this->actingAs($this->adminBaseUser)->post(route('payments.store'), [
             'member_id' => $this->memberA->id,
             'earning_ids' => [$earningA->id, $earningB->id],
             'payment_date' => now()->toDateString(),
@@ -391,7 +400,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         [$earning] = $this->createEarningForMember($this->memberA, $this->productA, $this->lapakA, 10);
 
         // Pembayaran pertama berhasil
-        $this->actingAs($this->ownerUser)->post(route('payments.store'), [
+        $this->actingAs($this->adminBaseUser)->post(route('payments.store'), [
             'member_id' => $this->memberA->id,
             'earning_ids' => [$earning->id],
             'payment_date' => now()->toDateString(),
@@ -401,7 +410,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         $this->assertEquals(1, Payment::count());
 
         // Pembayaran kedua untuk earning yang sama harus ditolak
-        $response = $this->actingAs($this->ownerUser)->post(route('payments.store'), [
+        $response = $this->actingAs($this->adminBaseUser)->post(route('payments.store'), [
             'member_id' => $this->memberA->id,
             'earning_ids' => [$earning->id],
             'payment_date' => now()->toDateString(),
@@ -422,7 +431,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         $expectedNet = (float) $earning->net_earning;
 
         // Kirim manipulasi payload jahat seperti total_amount = Rp 1.000 atau Rp 999.999.999
-        $response = $this->actingAs($this->ownerUser)->post(route('payments.store'), [
+        $response = $this->actingAs($this->adminBaseUser)->post(route('payments.store'), [
             'member_id' => $this->memberA->id,
             'earning_ids' => [$earning->id],
             'total_amount' => 1000.00,
@@ -447,7 +456,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         $expectedNet = (float) $earning->net_earning;
 
         // Request mengirim ID yang sama dua kali: [id, id]
-        $response = $this->actingAs($this->ownerUser)->post(route('payments.store'), [
+        $response = $this->actingAs($this->adminBaseUser)->post(route('payments.store'), [
             'member_id' => $this->memberA->id,
             'earning_ids' => [$earning->id, $earning->id],
             'payment_date' => now()->toDateString(),
@@ -469,7 +478,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
         [$earningValid] = $this->createEarningForMember($this->memberA, $this->productA, $this->lapakA, 10);
 
         // Gabungkan earning valid dengan ID fiktif yang tidak ada
-        $response = $this->actingAs($this->ownerUser)->post(route('payments.store'), [
+        $response = $this->actingAs($this->adminBaseUser)->post(route('payments.store'), [
             'member_id' => $this->memberA->id,
             'earning_ids' => [$earningValid->id, 999999],
             'payment_date' => now()->toDateString(),
@@ -534,19 +543,7 @@ class Phase7SettlementAndPaymentTest extends TestCase
             ]
         );
 
-        // 3. Base menerima & menyelesaikan retur
-        $this->returnService->updateStatus(
-            $productReturn->id,
-            ProductReturn::STATUS_DITERIMA_BASE,
-            'Barang diterima di base',
-            $this->adminBaseUser
-        );
-        $this->returnService->updateStatus(
-            $productReturn->id,
-            ProductReturn::STATUS_SELESAI,
-            'Selesai verifikasi retur rusak tanpa penalti',
-            $this->adminBaseUser
-        );
+        $this->assertSame(ProductReturn::STATUS_SELESAI, $productReturn->status);
 
         // 4. Pastikan earning tetap utuh dan tidak ada pemotongan/penalti pada member
         $earningFresh = $earning->fresh();

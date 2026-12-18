@@ -3,7 +3,6 @@
 namespace App\Policies;
 
 use App\Models\ProductReturn;
-use App\Models\Role;
 use App\Models\User;
 
 class ProductReturnPolicy
@@ -30,11 +29,7 @@ class ProductReturnPolicy
         }
 
         if ($user->isMember()) {
-            return $return->details()
-                ->whereHas('consignmentDetail.product', function ($q) use ($user) {
-                    $q->where('member_id', $user->member_id);
-                })
-                ->exists();
+            return $user->member_id !== null && $return->details()->forMember($user->member_id)->exists();
         }
 
         if ($user->isAdminLapak()) {
@@ -50,16 +45,16 @@ class ProductReturnPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isAdminLapak() || $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminLapak() || $user->isAdminBase();
     }
 
     /**
      * Menentukan apakah pengguna dapat menerima barang retur di Gudang Base.
-     * Hanya Owner dan Admin Base yang berwenang. Status awal harus DIAJUKAN_LAPAK.
+     * Hanya Admin Base yang berwenang. Status awal harus DIAJUKAN_LAPAK.
      */
     public function receive(User $user, ProductReturn $return): bool
     {
-        if (! in_array($user->role?->name, [Role::OWNER, Role::ADMIN_BASE], true)) {
+        if (! $user->isAdminBase()) {
             return false;
         }
 
@@ -77,7 +72,7 @@ class ProductReturnPolicy
             return false;
         }
 
-        if ($user->isOwner() || $user->isAdminBase()) {
+        if ($user->isAdminBase()) {
             return true;
         }
 
@@ -90,11 +85,11 @@ class ProductReturnPolicy
 
     /**
      * Menentukan apakah pengguna dapat menyelesaikan retur barang.
-     * Hanya Owner dan Admin Base yang berwenang. Status awal harus DITERIMA_BASE.
+     * Hanya Admin Base yang berwenang. Status awal harus DITERIMA_BASE.
      */
     public function complete(User $user, ProductReturn $return): bool
     {
-        if (! in_array($user->role?->name, [Role::OWNER, Role::ADMIN_BASE], true)) {
+        if (! $user->isAdminBase()) {
             return false;
         }
 

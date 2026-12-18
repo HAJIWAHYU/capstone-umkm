@@ -335,6 +335,30 @@ class AuthAndAuthorizationPhase3Test extends TestCase
         $response->assertSee('MEMBER');
     }
 
+    public function test_owner_can_monitor_data_but_cannot_change_business_records(): void
+    {
+        $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
+        $lapak = Lapak::create(['lapak_name' => 'Lapak Test', 'is_active' => true]);
+        $member = Member::create(['member_code' => 'MBR-01', 'name' => 'Member Test', 'is_active' => true]);
+
+        $this->actingAs($owner);
+
+        $this->get(route('lapaks.show', $lapak))->assertOk()
+            ->assertDontSee(route('lapaks.edit', $lapak));
+        $this->get(route('members.show', $member))->assertOk()
+            ->assertDontSee(route('members.edit', $member));
+
+        $this->get(route('member-accounts.index'))->assertForbidden();
+        $this->get(route('shipping-tariffs.index'))->assertForbidden();
+        $this->post(route('members.store'))->assertForbidden();
+        $this->post(route('products.store'))->assertForbidden();
+        $this->post(route('lapaks.store'))->assertForbidden();
+        $this->put(route('lapaks.update', $lapak))->assertForbidden();
+        $this->delete(route('lapaks.destroy', $lapak))->assertForbidden();
+        $this->post(route('members.approve', $member))->assertForbidden();
+        $this->post(route('returns.store'))->assertForbidden();
+    }
+
     public function test_owner_dashboard_sections_and_periods(): void
     {
         $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);

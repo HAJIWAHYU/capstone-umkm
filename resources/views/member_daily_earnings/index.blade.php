@@ -11,13 +11,13 @@
                 </div>
             @endif
 
-            @if(Auth::user()->isOwner() || Auth::user()->isAdminBase())
+            @can('create', App\Models\MemberDailyEarning::class)
                 <x-slot name="actions">
                     <a href="{{ route('daily-sales.index') }}" class="btn-primary">
                         <x-icon name="plus" /> {{ __('Pilih Penjualan untuk Dihitung') }}
                     </a>
                 </x-slot>
-            @endif
+            @endcan
         </x-page-header>
     </x-slot>
 

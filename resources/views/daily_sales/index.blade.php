@@ -32,8 +32,10 @@
                         <th class="text-right">{{ __('Qty Normal') }}</th>
                         <th class="text-right">{{ __('Qty Promo') }}</th>
                         <th class="text-right">{{ __('Total Terjual') }}</th>
+                        <th class="text-right">Sisa setelah normal</th>
+                        <th class="text-right">Sisa setelah promo</th>
                         <th class="text-right">{{ __('Retur') }}</th>
-                        <th class="text-right">{{ __('Sisa Stok') }}</th>
+                        <th class="text-right">{{ __('Stok akhir') }}</th>
                         <th class="text-right">{{ __('Total Penjualan') }}</th>
                         <th><span class="sr-only">{{ __('Aksi') }}</span></th>
                     </tr>
@@ -70,6 +72,8 @@
                             <td class="money text-right font-medium text-gray-900">
                                 {{ number_format($totalQty, 0, ',', '.') }}
                             </td>
+                            <td class="money text-right">{{ number_format($sale->after_normal, 0, ',', '.') }}</td>
+                            <td class="money text-right">{{ number_format($sale->after_promo, 0, ',', '.') }}</td>
                             <td class="money text-right">
                                 @php $returnedQty = (int) ($sale->returned_qty_total ?? 0); @endphp
                                 @if ($returnedQty > 0)
@@ -97,7 +101,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="!p-0">
+                            <td colspan="12" class="!p-0">
                                 <x-empty-state icon="cart"
                                                title="{{ __('Belum ada data rekap penjualan') }}"
                                                description="{{ ($search || $selectedLapakId || $dateFrom || $dateTo) ? __('Tidak ada penjualan yang cocok dengan filter.') : __('Penjualan harian yang dicatat akan muncul di sini.') }}">

@@ -13,7 +13,7 @@ class StoreConsignmentRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user && ($user->isOwner() || $user->isAdminBase() || $user->canRecordDirectConsignment());
+        return $user && ($user->isAdminBase() || $user->canRecordDirectConsignment());
     }
 
     /**

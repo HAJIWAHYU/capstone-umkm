@@ -9,7 +9,7 @@
             <x-slot name="actions">
                 <span class="badge-neutral">{{ __('Karyawan') }}</span>
                 <a href="{{ route('returns.create') }}" class="btn-secondary">
-                    <x-icon name="return" /> {{ __('Ajukan Retur') }}
+                    <x-icon name="return" /> {{ __('Catat Retur') }}
                 </a>
                 <a href="{{ route('daily-sales.create') }}" class="btn-primary">
                     <x-icon name="plus" /> {{ __('Input Penjualan') }}
@@ -79,7 +79,7 @@
             <x-stat-card :label="__('Riwayat Penjualan')"
                          :hint="__('Daftar penjualan harian yang sudah dicatat.')"
                          icon="document" :href="route('daily-sales.index')" />
-            <x-stat-card :label="__('Ajukan Retur Barang')"
+            <x-stat-card :label="__('Catat Retur Barang')"
                          :hint="__('Produk tidak laku, basi, atau rusak dikembalikan ke gudang pusat agar stok dicocokkan.')"
                          icon="return" :href="route('returns.create')" />
             <x-stat-card :label="__('Riwayat Retur')"

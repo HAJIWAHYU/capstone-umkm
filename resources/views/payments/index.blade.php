@@ -6,7 +6,7 @@
                 <span class="badge-neutral mt-2">{{ Auth::user()->member->name }}</span>
             @endif
 
-            @if(Auth::user()->isOwner() || Auth::user()->isAdminBase())
+            @can('create', App\Models\Payment::class)
                 <x-slot name="actions">
                     <a href="{{ route('settlements.index') }}" class="btn-secondary">
                         <x-icon name="clock" /> {{ __('Tagihan Siap Bayar') }}
@@ -15,7 +15,7 @@
                         <x-icon name="banknotes" /> {{ __('Bayar Bagi Hasil') }}
                     </a>
                 </x-slot>
-            @endif
+            @endcan
         </x-page-header>
     </x-slot>
 

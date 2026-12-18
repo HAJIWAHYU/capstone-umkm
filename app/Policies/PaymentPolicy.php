@@ -40,9 +40,14 @@ class PaymentPolicy
 
     /**
      * Menentukan apakah pengguna dapat memproses pembayaran bagi hasil baru.
-     * Hanya Owner dan Admin Base yang memiliki wewenang operasional kasir pusat.
+     * Hanya Admin Base yang berwenang mencatat pembayaran.
      */
     public function create(User $user): bool
+    {
+        return $user->isAdminBase();
+    }
+
+    public function viewSettlements(User $user): bool
     {
         return $user->isOwner() || $user->isAdminBase();
     }

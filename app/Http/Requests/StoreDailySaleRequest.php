@@ -13,7 +13,7 @@ class StoreDailySaleRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user && ($user->isOwner() || $user->isAdminBase() || $user->isAdminLapak());
+        return $user && ($user->isAdminBase() || $user->isAdminLapak());
     }
 
     /**

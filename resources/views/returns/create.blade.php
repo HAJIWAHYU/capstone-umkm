@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
-        <x-page-header title="{{ __('Ajukan Retur ke Base') }}"
-                       description="{{ __('Kembalikan produk yang tidak laku, rusak, atau ditarik dari lapak ke Gudang Base.') }}"
+        <x-page-header title="{{ __('Catat Retur Produk') }}"
+                       description="{{ __('Catat pengembalian barang titipan yang tidak terjual, rusak, atau ditarik dari lapak.') }}"
                        :back="route('returns.index')" />
     </x-slot>
 
@@ -97,7 +97,7 @@
                     </div>
 
                     <div>
-                        <label for="return_date_input" class="form-label">{{ __('Tanggal Pengajuan') }} <span class="text-rose-600">*</span></label>
+                        <label for="return_date_input" class="form-label">{{ __('Tanggal Retur') }} <span class="text-rose-600">*</span></label>
                         <input id="return_date_input" type="date" x-model="returnDate" @change="changeLapakOrDate()" class="form-input" />
                     </div>
                 </div>
@@ -203,7 +203,7 @@
                         <div class="card-body border-t border-gray-100">
                             <label for="notes" class="form-label">{{ __('Catatan Tambahan') }} <span class="font-normal text-gray-400">({{ __('opsional') }})</span></label>
                             <textarea id="notes" name="notes" rows="2" class="form-textarea" placeholder="Keterangan kondisi fisik barang, catatan pengiriman kurir...">{{ old('notes') }}</textarea>
-                            <p class="form-hint">{{ __('Barang yang diretur langsung tercatat selesai dan otomatis mengurangi stok di lapak ini.') }}</p>
+                            <p class="form-hint">{{ __('Setelah disimpan, retur langsung berstatus Selesai, mengurangi stok lapak, dan tidak dapat dibatalkan.') }}</p>
                         </div>
 
                         <footer class="card-footer">
@@ -213,7 +213,7 @@
                             <button type="submit"
                                     :disabled="totalQuantity <= 0"
                                     :class="{ 'opacity-50 cursor-not-allowed': totalQuantity <= 0 }"
-                                    onclick="return confirm('Apakah Anda yakin data retur barang ini sudah benar?')"
+                                    onclick="return confirm('Simpan retur sebagai Selesai? Pastikan jumlah dan alasan retur sudah benar.')"
                                     class="btn-primary">
                                 <x-icon name="return" />
                                 <span>{{ __('Simpan Retur') }}</span>

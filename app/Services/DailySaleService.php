@@ -26,7 +26,7 @@ class DailySaleService
     /**
      * Mencatat penjualan harian lapak secara atomik dengan validasi stok, harga, promo, dan locking.
      *
-     * @param  User  $user  Kasir Admin Lapak atau Owner/Admin Base
+     * @param  User  $user  Karyawan atau Admin Base
      * @param  array{
      *     lapak_id: int,
      *     sale_date: string,
@@ -60,7 +60,7 @@ class DailySaleService
                     "Anda tidak memiliki penugasan aktif pada lapak ini untuk tanggal {$saleDate}."
                 );
             }
-        } elseif (! $user->isOwner() && ! $user->isAdminBase()) {
+        } elseif (! $user->isAdminBase()) {
             throw new AuthorizationException('Peran Anda tidak diizinkan untuk mencatat penjualan.');
         }
 
@@ -161,6 +161,9 @@ class DailySaleService
 
                 // Validasi integritas produk dan member
                 $this->stockService->validateConsignmentIntegrity($consignmentDetail, $lapak->id);
+                if ($consignmentDetail->consignment->consignment_date->toDateString() > $saleDate) {
+                    throw new InvalidArgumentException('Tanggal transaksi mendahului tanggal titipan.');
+                }
 
                 // Validasi Kuantitas
                 $normalQty = (int) ($item['normal_qty'] ?? 0);
@@ -256,6 +259,8 @@ class DailySaleService
                         'promo_selling_price_snapshot' => $pricing['promo_selling_price_snapshot'],
                     ]);
                 }
+
+                $this->stockService->rebuildSaleBalances($detailId, $consignmentDetail->quantity);
             }
 
             // Jika pendapatan harian (belum dibayar) sudah pernah digenerate hari ini, hitung ulang otomatis agar sinkron
@@ -278,10 +283,11 @@ class DailySaleService
      * @param  int  $lapakId
      * @return \Illuminate\Support\Collection<int, ConsignmentDetail>
      */
-    public function getAvailableConsignmentsForLapak(int $lapakId)
+    public function getAvailableConsignmentsForLapak(int $lapakId, ?string $date = null)
     {
         $details = ConsignmentDetail::with(['product.member', 'consignment'])
             ->where('lapak_id', $lapakId)
+            ->when($date, fn ($q) => $q->whereHas('consignment', fn ($c) => $c->whereDate('consignment_date', '<=', $date)))
             ->get();
 
         return $details->map(function ($detail) {

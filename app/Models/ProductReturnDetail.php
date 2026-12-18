@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +25,11 @@ class ProductReturnDetail extends Model
         return [
             'quantity' => 'integer',
         ];
+    }
+
+    public function scopeForMember(Builder $query, int $memberId): Builder
+    {
+        return $query->whereHas('consignmentDetail.product', fn (Builder $product) => $product->where('member_id', $memberId));
     }
 
     public function productReturn(): BelongsTo

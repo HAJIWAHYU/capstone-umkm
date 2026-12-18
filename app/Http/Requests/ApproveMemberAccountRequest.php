@@ -9,7 +9,7 @@ class ApproveMemberAccountRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->isOwner() || $this->user()?->isAdminBase();
+        return $this->user()?->isAdminBase() ?? false;
     }
 
     /**

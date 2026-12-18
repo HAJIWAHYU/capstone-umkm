@@ -52,7 +52,7 @@ class RegisteredUserController extends Controller
                 'name' => $request->name,
                 'phone' => $request->phone ?: null,
                 'address' => $request->address ?: null,
-                'is_active' => false, // Menunggu persetujuan Owner / Admin Base
+                'is_active' => false, // Menunggu persetujuan Admin Base
             ]);
 
             return User::create([

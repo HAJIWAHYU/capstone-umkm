@@ -139,7 +139,7 @@ class Phase4MasterDataAndConsignmentTest extends TestCase
         $searchResponse->assertDontSee('Dapur Ibu Siti');
     }
 
-    public function test_owner_and_admin_base_can_create_new_member(): void
+    public function test_admin_base_can_create_new_member(): void
     {
         $payload = [
             'member_code' => 'MBR-003',
@@ -171,7 +171,7 @@ class Phase4MasterDataAndConsignmentTest extends TestCase
         $response->assertSessionHasErrors('member_code');
     }
 
-    public function test_owner_and_admin_base_can_update_member(): void
+    public function test_admin_base_can_update_member(): void
     {
         $payload = [
             'member_code' => 'MBR-001',
@@ -181,7 +181,7 @@ class Phase4MasterDataAndConsignmentTest extends TestCase
             'is_active' => '1',
         ];
 
-        $response = $this->actingAs($this->ownerUser)->put("/members/{$this->memberA->id}", $payload);
+        $response = $this->actingAs($this->adminBaseUser)->put("/members/{$this->memberA->id}", $payload);
         $response->assertRedirect("/members/{$this->memberA->id}");
         $this->assertDatabaseHas('members', [
             'id' => $this->memberA->id,
@@ -224,7 +224,7 @@ class Phase4MasterDataAndConsignmentTest extends TestCase
             'received_by_user_id' => $this->adminBaseUser->id,
         ]);
 
-        $response = $this->actingAs($this->ownerUser)->delete("/members/{$this->memberA->id}");
+        $response = $this->actingAs($this->adminBaseUser)->delete("/members/{$this->memberA->id}");
         $response->assertRedirect('/members');
         $response->assertSessionHas('warning');
 
@@ -235,7 +235,7 @@ class Phase4MasterDataAndConsignmentTest extends TestCase
         ]);
     }
 
-    public function test_owner_and_admin_base_can_create_new_product_for_active_member(): void
+    public function test_admin_base_can_create_new_product_for_active_member(): void
     {
         $payload = [
             'member_id' => $this->memberA->id,
@@ -389,7 +389,7 @@ class Phase4MasterDataAndConsignmentTest extends TestCase
             'selling_price_snapshot' => 12000,
         ]);
 
-        $response = $this->actingAs($this->ownerUser)->delete("/products/{$product->id}");
+        $response = $this->actingAs($this->adminBaseUser)->delete("/products/{$product->id}");
         $response->assertRedirect('/products');
         $response->assertSessionHas('warning');
 
@@ -473,7 +473,7 @@ class Phase4MasterDataAndConsignmentTest extends TestCase
         $this->assertEquals(45000.00, (float) $detail2->selling_price_snapshot);
     }
 
-    public function test_owner_can_also_record_consignment(): void
+    public function test_owner_cannot_record_consignment(): void
     {
         $prodA = Product::create([
             'member_id' => $this->memberA->id,
@@ -496,8 +496,8 @@ class Phase4MasterDataAndConsignmentTest extends TestCase
             ],
         ];
 
-        $response = $this->actingAs($this->ownerUser)->post('/consignments', $payload);
-        $this->assertDatabaseHas('consignments', [
+        $this->actingAs($this->ownerUser)->post('/consignments', $payload)->assertForbidden();
+        $this->assertDatabaseMissing('consignments', [
             'member_id' => $this->memberA->id,
             'received_by_user_id' => $this->ownerUser->id,
         ]);

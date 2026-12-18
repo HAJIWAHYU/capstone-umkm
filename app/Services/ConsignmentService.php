@@ -9,15 +9,16 @@ use App\Models\Member;
 use App\Models\Product;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class ConsignmentService
 {
     /**
-     * Mencatat penerimaan barang konsinyasi dari anggota oleh Admin Base / Owner.
+     * Mencatat penerimaan barang konsinyasi dari anggota.
      *
-     * @param  User  $receivedByUser  User Admin Base atau Owner yang mencatat penerimaan
+     * @param  User  $receivedByUser  Admin Base atau Karyawan yang mencatat penerimaan
      * @param  array{
      *     member_id: int,
      *     consignment_date?: string,
@@ -35,6 +36,10 @@ class ConsignmentService
      */
     public function recordConsignment(User $receivedByUser, array $data): Consignment
     {
+        if (! $receivedByUser->isAdminBase() && ! $receivedByUser->isAdminLapak()) {
+            throw new AuthorizationException('Anda tidak berwenang mencatat penerimaan barang konsinyasi.');
+        }
+
         if (! isset($data['member_id'])) {
             throw new InvalidArgumentException('ID Anggota (mitra titip) wajib diisi.');
         }

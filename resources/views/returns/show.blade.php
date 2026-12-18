@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <x-page-header title="{{ __('Surat Retur: :number', ['number' => $return->return_number]) }}"
-                       description="{{ __('Pengembalian barang titipan dari lapak cabang ke Gudang Base.') }}"
+                       description="{{ __('Rincian pengembalian barang titipan dari lapak.') }}"
                        :back="route('returns.index')">
             <div class="mt-2">
                 <x-status-badge :status="$return->status" />
@@ -25,20 +25,20 @@
                     </dd>
                 </div>
                 <div class="dl-row">
-                    <dt>{{ __('Tanggal Pengajuan') }}</dt>
+                    <dt>{{ __('Tanggal Retur') }}</dt>
                     <dd>
                         {{ $return->return_date ? $return->return_date->translatedFormat('d F Y') : '-' }}
                         <span class="font-normal text-gray-500">{{ $return->created_at ? $return->created_at->format('H:i') . ' WIB' : '' }}</span>
                     </dd>
                 </div>
                 <div class="dl-row">
-                    <dt>{{ __('Petugas Pengaju') }}</dt>
+                    <dt>{{ __('Petugas Pencatat') }}</dt>
                     <dd>
                         {{ $return->recordedBy->name ?? '-' }}
                         <div class="text-xs font-normal text-gray-500">{{ $return->recordedBy->isAdminLapak() ? __('Karyawan') : ($return->recordedBy->role?->name ?? __('Petugas')) }}</div>
                     </dd>
                 </div>
-                @if($return->notes)
+                @if($return->notes && !auth()->user()->isMember())
                     <div class="dl-row">
                         <dt>{{ __('Catatan') }}</dt>
                         <dd class="whitespace-pre-line font-normal text-gray-700">{{ $return->notes }}</dd>

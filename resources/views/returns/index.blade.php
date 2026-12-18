@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <x-page-header title="{{ auth()->user()->isOwner() ? __('Rincian Retur') : __('Retur Produk') }}"
-                       description="{{ __('Pengembalian produk titipan dari lapak cabang ke Gudang Base.') }}">
+                       description="{{ __('Riwayat pengembalian produk titipan dari lapak.') }}">
             <x-slot name="actions">
                 @if (auth()->user()->isOwner())
                     <a href="{{ request()->fullUrlWithoutQuery(['view', 'page']) }}" class="btn-ghost">
@@ -10,7 +10,7 @@
                 @endif
                 @can('create', App\Models\ProductReturn::class)
                     <a href="{{ route('returns.create') }}" class="btn-primary">
-                        <x-icon name="plus" /> {{ __('Ajukan Retur Baru') }}
+                        <x-icon name="plus" /> {{ __('Catat Retur Baru') }}
                     </a>
                 @endcan
             </x-slot>
@@ -29,7 +29,7 @@
                         <th>{{ __('Nomor Retur') }}</th>
                         <th>{{ __('Tanggal') }}</th>
                         <th>{{ __('Lapak') }}</th>
-                        <th>{{ __('Pengaju') }}</th>
+                        <th>{{ __('Petugas Pencatat') }}</th>
                         <th class="text-right">{{ __('Jumlah') }}</th>
                         <th>{{ __('Status') }}</th>
                         <th><span class="sr-only">{{ __('Aksi') }}</span></th>
@@ -68,7 +68,7 @@
                             <td colspan="7" class="!p-0">
                                 <x-empty-state icon="return"
                                                title="{{ __('Belum ada riwayat retur') }}"
-                                               description="{{ __('Pengajuan retur dari lapak ke base akan muncul di sini.') }}" />
+                                               description="{{ __('Retur yang tercatat akan muncul di sini.') }}" />
                             </td>
                         </tr>
                     @endforelse

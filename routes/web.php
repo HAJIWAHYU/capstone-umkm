@@ -63,8 +63,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/lapaks/{lapak}/admins/{userLapak}/toggle', [LapakController::class, 'toggleAdminAssignment'])->name('lapaks.admins.toggle');
     Route::patch('/lapaks/{lapak}/admins/{user}/password', [LapakController::class, 'resetAdminPassword'])->name('lapaks.admins.password');
 
-    // Persetujuan & Penautan Akun Member + Pengaturan Tarif Ongkir (Owner & Admin Base)
-    Route::middleware('role:'.Role::OWNER.','.Role::ADMIN_BASE)->group(function () {
+    // Persetujuan akun member dan pengaturan tarif ongkir oleh Admin Base
+    Route::middleware('role:'.Role::ADMIN_BASE)->group(function () {
         Route::get('/member-accounts', [MemberAccountController::class, 'index'])->name('member-accounts.index');
         Route::post('/member-accounts/{user}/approve', [MemberAccountController::class, 'approve'])->name('member-accounts.approve');
         Route::post('/member-accounts/{user}/unlink', [MemberAccountController::class, 'unlink'])->name('member-accounts.unlink');

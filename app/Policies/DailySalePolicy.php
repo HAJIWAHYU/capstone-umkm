@@ -47,8 +47,8 @@ class DailySalePolicy
      */
     public function create(User $user): bool
     {
-        // OWNER, ADMIN_BASE, dan ADMIN_LAPAK berhak mencatat penjualan (MEMBER dilarang keras)
-        return $user->isOwner() || $user->isAdminBase() || $user->isAdminLapak();
+        // Admin Base dan Karyawan berhak mencatat penjualan.
+        return $user->isAdminBase() || $user->isAdminLapak();
     }
 
     /**
@@ -56,7 +56,7 @@ class DailySalePolicy
      */
     public function update(User $user, DailySale $dailySale): bool
     {
-        return $user->isOwner();
+        return $user->isAdminBase();
     }
 
     /**
@@ -64,6 +64,6 @@ class DailySalePolicy
      */
     public function delete(User $user, DailySale $dailySale): bool
     {
-        return $user->isOwner();
+        return $user->isAdminBase();
     }
 }

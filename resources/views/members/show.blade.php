@@ -50,8 +50,8 @@
         </dl>
     </x-card>
 
-    {{-- Akun Login & Ubah Kata Sandi Member (khusus Owner & Admin Base) --}}
-    @if (Auth::user()->isOwner() || Auth::user()->isAdminBase())
+    {{-- Akun Login & Ubah Kata Sandi Member (khusus Admin Base) --}}
+    @if (Auth::user()->isAdminBase())
         <x-card title="{{ __('Akun Login Member') }}"
                 description="{{ __('Informasi akun login mitra dan pengaturan ulang kata sandi jika lupa.') }}">
             @if ($member->user)

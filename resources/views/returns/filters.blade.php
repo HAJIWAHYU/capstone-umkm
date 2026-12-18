@@ -6,7 +6,7 @@
         <label for="search" class="form-label">{{ __('Cari') }}</label>
         <div class="relative">
             <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input type="text" id="search" name="search" value="{{ $search }}" placeholder="{{ __('No. retur, lapak, catatan...') }}" class="form-input pl-9">
+            <input type="text" id="search" name="search" value="{{ $search }}" placeholder="{{ auth()->user()->isMember() ? __('No. retur atau lapak') : __('No. retur, lapak, atau catatan') }}" class="form-input pl-9">
         </div>
     </div>
 

@@ -52,7 +52,7 @@ class MemberDailyEarningPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -60,7 +60,7 @@ class MemberDailyEarningPolicy
      */
     public function generate(User $user): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -73,7 +73,7 @@ class MemberDailyEarningPolicy
             return false;
         }
 
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -86,6 +86,6 @@ class MemberDailyEarningPolicy
             return false;
         }
 
-        return $user->isOwner();
+        return $user->isAdminBase();
     }
 }

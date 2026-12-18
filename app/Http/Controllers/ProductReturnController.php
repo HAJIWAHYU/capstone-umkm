@@ -24,7 +24,7 @@ class ProductReturnController extends Controller
     ) {}
 
     /**
-     * Menampilkan daftar retur produk dari lapak ke Base dengan filter dan otorisasi role.
+     * Menampilkan riwayat retur produk berdasarkan hak akses pengguna.
      */
     public function index(Request $request): View
     {
@@ -34,15 +34,12 @@ class ProductReturnController extends Controller
         $query = ProductReturn::with([
             'lapak',
             'recordedBy',
-            'details.consignmentDetail.product.member',
+            'details',
         ]);
 
         // 1. Scoping Akses Berdasarkan Role (Anti-IDOR)
         if ($user->isMember()) {
-            // Mitra hanya dapat melihat retur yang memuat produk miliknya
-            $query->whereHas('details.consignmentDetail.product', function ($q) use ($user) {
-                $q->where('member_id', $user->member_id);
-            });
+            $query->withWhereHas('details', fn ($details) => $details->forMember((int) $user->member_id));
         } elseif ($user->isAdminLapak()) {
             // Admin Lapak hanya dapat melihat retur lapak yang ditugaskan kepadanya
             $assignedLapakIds = $user->userLapaks()->pluck('lapak_id')->all();
@@ -75,12 +72,15 @@ class ProductReturnController extends Controller
 
         // 5. Pencarian (Nomor retur atau catatan)
         if ($search = $request->input('search')) {
-            $query->where(function ($q) use ($search) {
+            $query->where(function ($q) use ($search, $user) {
                 $q->where('return_number', 'LIKE', "%{$search}%")
-                    ->orWhere('notes', 'LIKE', "%{$search}%")
                     ->orWhereHas('lapak', function ($lq) use ($search) {
                         $lq->where('lapak_name', 'LIKE', "%{$search}%");
                     });
+
+                if (! $user->isMember()) {
+                    $q->orWhere('notes', 'LIKE', "%{$search}%");
+                }
             });
         }
 
@@ -157,7 +157,7 @@ class ProductReturnController extends Controller
     }
 
     /**
-     * Menampilkan formulir pengajuan retur barang untuk Admin Lapak / Base / Owner.
+     * Menampilkan formulir pencatatan retur untuk Karyawan dan Admin Base.
      */
     public function create(Request $request): View
     {
@@ -166,7 +166,7 @@ class ProductReturnController extends Controller
         $user = $request->user();
         $returnDate = $request->input('return_date', now()->toDateString());
 
-        // Lapak yang diizinkan untuk dipilih oleh user pada tanggal pengajuan
+        // Lapak yang diizinkan untuk dipilih pada tanggal retur
         if ($user->isAdminLapak()) {
             $authorizedLapaks = $user->getActiveAssignedLapaks($returnDate)->get();
             if ($authorizedLapaks->isEmpty()) {
@@ -189,7 +189,7 @@ class ProductReturnController extends Controller
         $availableConsignments = collect();
         if ($selectedLapak) {
             // Ambil alokasi barang konsinyasi di lapak ini dengan stok > 0
-            $availableConsignments = $this->returnService->getAvailableConsignmentsForLapak($selectedLapak->id);
+            $availableConsignments = $this->returnService->getAvailableConsignmentsForLapak($selectedLapak->id, $returnDate);
         }
 
         return view('returns.create', [
@@ -202,7 +202,7 @@ class ProductReturnController extends Controller
     }
 
     /**
-     * Menyimpan pengajuan retur barang baru secara atomik.
+     * Mencatat retur final dan mengurangi stok tersedia.
      */
     public function store(StoreProductReturnRequest $request): RedirectResponse
     {
@@ -211,7 +211,7 @@ class ProductReturnController extends Controller
         $data = $request->validated();
         $user = $request->user();
 
-        // Validasi penugasan lapak untuk Admin Lapak jika tanggal pengajuan berbeda
+        // Periksa penugasan Karyawan pada tanggal retur yang dipilih.
         if ($user->isAdminLapak() && ! $user->hasActiveLapakAssignment((int) $data['lapak_id'], $data['return_date'])) {
             return back()->withInput()->withErrors([
                 'error' => "Anda tidak memiliki penugasan aktif pada lapak ini untuk tanggal {$data['return_date']}.",
@@ -229,11 +229,11 @@ class ProductReturnController extends Controller
 
             return redirect()->route('returns.show', $productReturn)->with(
                 'success',
-                "Pengajuan retur barang '{$productReturn->return_number}' berhasil diajukan ke Base."
+                "Retur barang '{$productReturn->return_number}' tercatat sebagai Selesai. Stok lapak telah diperbarui."
             );
         } catch (InsufficientStockException $e) {
             return back()->withInput()->withErrors([
-                'stock_error' => "Gagal mengajukan retur: {$e->getMessage()}",
+                'stock_error' => "Gagal mencatat retur: {$e->getMessage()}",
             ]);
         } catch (AuthorizationException $e) {
             return back()->withInput()->withErrors([
@@ -249,20 +249,24 @@ class ProductReturnController extends Controller
     /**
      * Menampilkan detail informasi retur barang.
      */
-    public function show(ProductReturn $return): View
+    public function show(Request $request, ProductReturn $return): View
     {
         Gate::authorize('view', $return);
 
+        $user = $request->user();
         $return->load([
             'lapak',
             'recordedBy',
+            'details' => function ($details) use ($user) {
+                if ($user->isMember()) {
+                    $details->forMember((int) $user->member_id);
+                }
+            },
             'details.consignmentDetail.product.member',
             'details.consignmentDetail.consignment',
         ]);
 
-        return view('returns.show', [
-            'return' => $return,
-        ]);
+        return view('returns.show', ['return' => $return]);
     }
 
     /**

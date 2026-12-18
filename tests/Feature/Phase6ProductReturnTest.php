@@ -222,8 +222,26 @@ class Phase6ProductReturnTest extends TestCase
         $this->returnService = app(ReturnService::class);
     }
 
+    private function createLegacyReturn(int $quantity): ProductReturn
+    {
+        $return = ProductReturn::create([
+            'return_number' => 'RET-LAMA-' . (ProductReturn::count() + 1),
+            'return_date' => now()->toDateString(),
+            'lapak_id' => $this->lapakA->id,
+            'recorded_by_user_id' => $this->adminLapakUserA->id,
+            'status' => ProductReturn::STATUS_DIAJUKAN_LAPAK,
+        ]);
+        $return->details()->create([
+            'consignment_detail_id' => $this->consignmentDetailA1->id,
+            'quantity' => $quantity,
+            'reason' => 'Retur lama',
+        ]);
+
+        return $return;
+    }
+
     // =========================================================================
-    // KELOMPOK 1: PENGAJUAN RETUR (1 - 9)
+    // KELOMPOK 1: PENCATATAN RETUR (1 - 9)
     // =========================================================================
 
     public function test_01_admin_lapak_can_create_return_for_own_assigned_lapak(): void
@@ -243,11 +261,13 @@ class Phase6ProductReturnTest extends TestCase
 
         $productReturn = ProductReturn::first();
         $this->assertNotNull($productReturn);
-        $response->assertRedirect(route('returns.show', $productReturn));
+        $response->assertRedirect(route('returns.show', $productReturn))
+            ->assertSessionHas('success', "Retur barang '{$productReturn->return_number}' tercatat sebagai Selesai. Stok lapak telah diperbarui.");
 
         $this->assertEquals($this->lapakA->id, $productReturn->lapak_id);
         $this->assertEquals($this->adminLapakUserA->id, $productReturn->recorded_by_user_id);
-        $this->assertEquals(ProductReturn::STATUS_DIAJUKAN_LAPAK, $productReturn->status);
+        $this->assertEquals(ProductReturn::STATUS_SELESAI, $productReturn->status);
+        $this->assertSame(25, $this->stockService->getAvailableStock($this->consignmentDetailA1));
         $this->assertCount(1, $productReturn->details);
         $this->assertEquals(5, $productReturn->details->first()->quantity);
         $this->assertEquals('Kemasan sedikit penyok', $productReturn->details->first()->reason);
@@ -405,14 +425,12 @@ class Phase6ProductReturnTest extends TestCase
     }
 
     // =========================================================================
-    // KELOMPOK 2: TRANSISI STATUS & FINITE STATE MACHINE (10 - 18)
+    // KELOMPOK 2: STATUS FINAL DAN RETUR LAMA (10 - 18)
     // =========================================================================
 
     public function test_10_transition_diajukan_lapak_to_diterima_base_succeeds(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
-        ]);
+        $ret = $this->createLegacyReturn(5);
 
         $response = $this->actingAs($this->adminBaseUser)->post(route('returns.receive', $ret));
         $response->assertRedirect(route('returns.show', $ret));
@@ -423,9 +441,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_11_transition_diajukan_lapak_to_dibatalkan_succeeds(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
-        ]);
+        $ret = $this->createLegacyReturn(5);
 
         $response = $this->actingAs($this->adminLapakUserA)->post(route('returns.cancel', $ret), [
             'reason' => 'Barang ternyata laku di menit akhir',
@@ -438,9 +454,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_12_transition_diterima_base_to_selesai_succeeds(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
-        ]);
+        $ret = $this->createLegacyReturn(5);
 
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima', $this->adminBaseUser);
 
@@ -453,9 +467,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_13_transition_diterima_base_to_dibatalkan_rejected(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
-        ]);
+        $ret = $this->createLegacyReturn(5);
 
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima', $this->adminBaseUser);
 
@@ -474,8 +486,12 @@ class Phase6ProductReturnTest extends TestCase
             ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
         ]);
 
-        $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima', $this->adminBaseUser);
-        $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_SELESAI, 'Selesai', $this->adminBaseUser);
+
+        $this->actingAs($this->adminBaseUser)->post(route('returns.receive', $ret))->assertForbidden();
+        $this->post(route('returns.complete', $ret))->assertForbidden();
+        $this->post(route('returns.cancel', $ret))->assertForbidden();
+        $this->assertSame(ProductReturn::STATUS_SELESAI, $ret->fresh()->status);
+        $this->assertSame(25, $this->stockService->getAvailableStock($this->consignmentDetailA1));
 
         $this->expectException(IllegalReturnStatusException::class);
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DIBATALKAN, 'Coba batalkan');
@@ -483,9 +499,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_15_transition_dibatalkan_to_any_status_rejected(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
-        ]);
+        $ret = $this->createLegacyReturn(5);
 
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DIBATALKAN, 'Batal', $this->adminLapakUserA);
 
@@ -495,9 +509,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_16_concurrent_or_duplicate_receive_requests_handled_safely(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
-        ]);
+        $ret = $this->createLegacyReturn(5);
 
         // Request penerimaan pertama
         $res1 = $this->actingAs($this->adminBaseUser)->post(route('returns.receive', $ret));
@@ -511,9 +523,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_17_repeated_transition_requests_are_rejected_or_idempotent(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
-        ]);
+        $ret = $this->createLegacyReturn(5);
 
         $this->actingAs($this->adminLapakUserA)->post(route('returns.cancel', $ret));
         $this->assertEquals(ProductReturn::STATUS_DIBATALKAN, $ret->fresh()->status);
@@ -564,7 +574,7 @@ class Phase6ProductReturnTest extends TestCase
         // Awalnya stok 30
         $this->assertEquals(30, $this->stockService->getAvailableStock($this->consignmentDetailA1));
 
-        // Retur 8 unit diajukan
+        // Retur 8 unit dicatat
         $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
             ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 8, 'reason' => 'Sisa'],
         ]);
@@ -575,9 +585,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_20_return_status_diterima_base_maintains_single_stock_deduction(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 8, 'reason' => 'Sisa'],
-        ]);
+        $ret = $this->createLegacyReturn(8);
 
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima', $this->adminBaseUser);
 
@@ -587,9 +595,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_21_return_status_selesai_maintains_single_stock_deduction(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 8, 'reason' => 'Sisa'],
-        ]);
+        $ret = $this->createLegacyReturn(8);
 
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima', $this->adminBaseUser);
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_SELESAI, 'Selesai', $this->adminBaseUser);
@@ -600,9 +606,7 @@ class Phase6ProductReturnTest extends TestCase
 
     public function test_22_cancelled_return_restores_available_stock(): void
     {
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 8, 'reason' => 'Sisa'],
-        ]);
+        $ret = $this->createLegacyReturn(8);
         $this->assertEquals(22, $this->stockService->getAvailableStock($this->consignmentDetailA1));
 
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DIBATALKAN, 'Dibatalkan', $this->adminLapakUserA);
@@ -615,9 +619,7 @@ class Phase6ProductReturnTest extends TestCase
     {
         $this->assertEquals(30, $this->stockService->getAvailableStock($this->consignmentDetailA1));
 
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 10, 'reason' => 'Retur'],
-        ]);
+        $ret = $this->createLegacyReturn(10);
         $this->assertEquals(20, $this->stockService->getAvailableStock($this->consignmentDetailA1));
 
         $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima Base', $this->adminBaseUser);
@@ -683,20 +685,14 @@ class Phase6ProductReturnTest extends TestCase
         ]);
 
         // Retur 1: 4 unit DIAJUKAN_LAPAK
-        $ret1 = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 4, 'reason' => 'Retur 1'],
-        ]);
+        $this->createLegacyReturn(4);
 
         // Retur 2: 3 unit DITERIMA_BASE
-        $ret2 = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 3, 'reason' => 'Retur 2'],
-        ]);
+        $ret2 = $this->createLegacyReturn(3);
         $this->returnService->updateStatus($ret2->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima', $this->adminBaseUser);
 
         // Retur 3: 2 unit DIBATALKAN (tidak boleh mengurangi stok!)
-        $ret3 = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
-            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 2, 'reason' => 'Retur 3'],
-        ]);
+        $ret3 = $this->createLegacyReturn(2);
         $this->returnService->updateStatus($ret3->id, ProductReturn::STATUS_DIBATALKAN, 'Batal', $this->adminLapakUserA);
 
         // Sisa stok = 30 - 10 (normal) - 5 (promo) - 4 (retur1) - 3 (retur2) = 8 unit
@@ -743,12 +739,10 @@ class Phase6ProductReturnTest extends TestCase
             'promo_selling_price_snapshot' => 0.00,
         ]);
 
-        // Ajukan retur sisa stok
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
+        // Catat retur sisa stok
+        $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
             ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
         ]);
-        $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima', $this->adminBaseUser);
-        $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_SELESAI, 'Selesai', $this->adminBaseUser);
 
         // Pastikan catatan penjualan harian sama sekali tidak tersentuh atau termutasi
         $this->assertDatabaseHas('daily_sales_details', [
@@ -781,7 +775,7 @@ class Phase6ProductReturnTest extends TestCase
             'promo_selling_price_snapshot' => 0.00,
         ]);
 
-        // Retur diajukan
+        // Retur selesai dicatat
         $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
             ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 10, 'reason' => 'Retur'],
         ]);
@@ -813,10 +807,9 @@ class Phase6ProductReturnTest extends TestCase
         ]);
 
         // Proses retur
-        $ret = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
+        $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
             ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 5, 'reason' => 'Retur'],
         ]);
-        $this->returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE, 'Diterima', $this->adminBaseUser);
 
         $freshEarning = $earning->fresh();
         $this->assertEquals(MemberDailyEarning::STATUS_SUDAH_DIBAYAR, $freshEarning->payment_status);
@@ -835,6 +828,34 @@ class Phase6ProductReturnTest extends TestCase
 
         // Member B TIDAK BERHAK melihat retur milik Member A (Anti-IDOR)
         $this->actingAs($this->memberUserB)->get(route('returns.show', $retA))->assertForbidden();
+    }
+
+    public function test_member_sees_only_own_items_and_totals_in_a_shared_return(): void
+    {
+        $detailB = $this->consignmentDetailB1->replicate();
+        $detailB->lapak_id = $this->lapakA->id;
+        $detailB->save();
+
+        $return = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, now()->toDateString(), [
+            ['consignment_detail_id' => $this->consignmentDetailA1->id, 'quantity' => 3, 'reason' => 'Alasan Member A'],
+            ['consignment_detail_id' => $detailB->id, 'quantity' => 11, 'reason' => 'Alasan Member B'],
+        ], 'Catatan Internal Batch');
+
+        $this->actingAs($this->memberUserA)->get(route('returns.index'))
+            ->assertOk()->assertSee($return->return_number)
+            ->assertSee('3 pcs')->assertDontSee('14 pcs');
+
+        $this->get(route('returns.show', $return))
+            ->assertOk()->assertSee($this->productA1->product_name)->assertSee('Alasan Member A')
+            ->assertDontSee($this->productB1->product_name)->assertDontSee('Alasan Member B')
+            ->assertDontSee('11 pcs')->assertDontSee('14 pcs')->assertDontSee('Catatan Internal Batch');
+
+        $this->get(route('returns.index', ['search' => 'Catatan Internal Batch']))
+            ->assertOk()->assertDontSee($return->return_number);
+
+        $this->actingAs($this->adminBaseUser)->get(route('returns.show', $return))
+            ->assertOk()->assertSee($this->productA1->product_name)->assertSee($this->productB1->product_name)
+            ->assertSee('14 pcs')->assertSee('Catatan Internal Batch');
     }
 
     public function test_31_admin_lapak_cannot_view_returns_of_other_lapaks(): void
@@ -882,8 +903,8 @@ class Phase6ProductReturnTest extends TestCase
 
         $ret = ProductReturn::first();
         $this->assertNotNull($ret);
-        // Status HARUS DIAJUKAN_LAPAK dan recorded_by_user_id HARUS ID pengguna yang login
-        $this->assertEquals(ProductReturn::STATUS_DIAJUKAN_LAPAK, $ret->status);
+        // Status harus SELESAI dan recorded_by_user_id HARUS ID pengguna yang login
+        $this->assertEquals(ProductReturn::STATUS_SELESAI, $ret->status);
         $this->assertEquals($this->adminLapakUserA->id, $ret->recorded_by_user_id);
     }
 }

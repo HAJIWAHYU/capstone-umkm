@@ -830,11 +830,14 @@ class Phase5BMemberDailyEarningsTest extends TestCase
         ]);
         $responseKasir->assertForbidden();
 
-        // Owner memicu generate -> 302 Redirect with success
+        // Owner melihat rekap dan Admin Base menjalankan perhitungan.
         $responseOwner = $this->actingAs($this->ownerUser)->post(route('member-daily-earnings.generate'), [
             'daily_sales_id' => $sale->id,
         ]);
-        $responseOwner->assertSessionHas('success');
+        $responseOwner->assertForbidden();
+        $this->actingAs($this->adminBaseUser)->post(route('member-daily-earnings.generate'), [
+            'daily_sales_id' => $sale->id,
+        ])->assertSessionHas('success');
     }
 
     public function test_29_all_member_lapak_date_and_details_relationships_are_validated(): void

@@ -95,7 +95,7 @@ class PaymentController extends Controller
      */
     public function settlements(Request $request): View
     {
-        Gate::authorize('create', Payment::class);
+        Gate::authorize('viewSettlements', Payment::class);
 
         $query = MemberDailyEarning::where('payment_status', MemberDailyEarning::STATUS_BELUM_DIBAYAR)
             ->with([

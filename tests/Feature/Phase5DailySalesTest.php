@@ -445,7 +445,7 @@ class Phase5DailySalesTest extends TestCase
         $this->actingAs($this->memberUser)->post('/daily-sales', $payload)->assertForbidden();
     }
 
-    public function test_owner_and_admin_base_can_access_and_record_sales_across_lapaks(): void
+    public function test_admin_base_can_record_sales_across_lapaks_and_owner_can_view_them(): void
     {
         // Admin Base mencatat penjualan di Lapak Sudirman
         $payload = [
@@ -460,10 +460,15 @@ class Phase5DailySalesTest extends TestCase
             ],
         ];
 
+        $this->actingAs($this->ownerUser)->get('/daily-sales/create')->assertForbidden();
+        $this->actingAs($this->ownerUser)->post('/daily-sales', $payload)->assertForbidden();
+
         $response = $this->actingAs($this->adminBaseUser)->post('/daily-sales', $payload);
         $dailySale = DailySale::where('lapak_id', $this->lapakA->id)->first();
         $this->assertNotNull($dailySale);
         $response->assertRedirect("/daily-sales/{$dailySale->id}");
+        $this->actingAs($this->ownerUser)->get("/daily-sales/{$dailySale->id}")
+            ->assertOk()->assertDontSee("Hitung / Perbarui Pendapatan Member");
     }
 
     // ==========================================

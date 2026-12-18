@@ -44,6 +44,9 @@
             <x-sidebar-link icon="users" :href="route('members.index')" :active="request()->routeIs('members.*')">
                 {{ __('Anggota') }}
             </x-sidebar-link>
+            <x-sidebar-link icon="users" :href="route('member-accounts.index')" :active="request()->routeIs('member-accounts.*')">
+                {{ __('Persetujuan Akun Member') }}
+            </x-sidebar-link>
             <x-sidebar-link icon="cube" :href="route('products.index')" :active="request()->routeIs('products.*')">
                 {{ __('Produk') }}
             </x-sidebar-link>
@@ -102,7 +105,7 @@
                 {{ __('Penjualan') }}
             </x-sidebar-link>
             <x-sidebar-link icon="return" :href="route('returns.index')" :active="request()->routeIs('returns.*')">
-                {{ __('Retur ke Base') }}
+                {{ __('Retur Produk') }}
             </x-sidebar-link>
             <x-sidebar-link icon="banknotes" :href="route('member-daily-earnings.index')" :active="request()->routeIs('member-daily-earnings.*')">
                 {{ __('Pendapatan Member') }}

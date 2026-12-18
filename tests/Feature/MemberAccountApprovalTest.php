@@ -31,9 +31,9 @@ class MemberAccountApprovalTest extends TestCase
         $this->memberRole = Role::where('name', Role::MEMBER)->firstOrFail();
     }
 
-    public function test_owner_can_approve_and_link_member_account_to_existing_member(): void
+    public function test_admin_base_can_approve_and_link_member_account_to_existing_member(): void
     {
-        $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
+        $adminBase = User::factory()->create(['role_id' => $this->adminBaseRole->id, 'is_active' => true]);
         $memberRecord = Member::create([
             'member_code' => 'MBR-010',
             'name' => 'Dapur Ibu Ani',
@@ -48,13 +48,13 @@ class MemberAccountApprovalTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->actingAs($owner)->get(route('member-accounts.index'))
+        $this->actingAs($adminBase)->get(route('member-accounts.index'))
             ->assertOk()
             ->assertSee('Persetujuan Akun Member')
             ->assertSee('Ibu Ani')
             ->assertSee('Menunggu Persetujuan');
 
-        $this->actingAs($owner)->post(route('member-accounts.approve', $registeredUser), [
+        $this->actingAs($adminBase)->post(route('member-accounts.approve', $registeredUser), [
             'mode' => 'existing',
             'member_id' => $memberRecord->id,
         ])->assertRedirect(route('member-accounts.index'));
@@ -105,7 +105,7 @@ class MemberAccountApprovalTest extends TestCase
 
     public function test_cannot_link_member_record_already_owned_by_another_account(): void
     {
-        $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
+        $adminBase = User::factory()->create(['role_id' => $this->adminBaseRole->id, 'is_active' => true]);
         $memberRecord = Member::create(['member_code' => 'MBR-020', 'name' => 'Mitra A', 'is_active' => true]);
 
         User::factory()->create([
@@ -119,7 +119,7 @@ class MemberAccountApprovalTest extends TestCase
             'is_active' => true,
         ]);
 
-        $this->actingAs($owner)->post(route('member-accounts.approve', $secondUser), [
+        $this->actingAs($adminBase)->post(route('member-accounts.approve', $secondUser), [
             'mode' => 'existing',
             'member_id' => $memberRecord->id,
         ])->assertSessionHasErrors('member_id');
@@ -149,7 +149,7 @@ class MemberAccountApprovalTest extends TestCase
         }
     }
 
-    public function test_owner_and_admin_base_can_reset_member_password_only(): void
+    public function test_admin_base_can_reset_member_password_only(): void
     {
         $adminBase = User::factory()->create(['role_id' => $this->adminBaseRole->id, 'is_active' => true]);
         $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
@@ -166,12 +166,12 @@ class MemberAccountApprovalTest extends TestCase
         $memberRecord = Member::create(['member_code' => 'MBR-088', 'name' => 'Mitra Detail', 'is_active' => true]);
         $memberUser->update(['member_id' => $memberRecord->id]);
 
-        $this->actingAs($owner)->get(route('members.show', $memberRecord))
+        $this->actingAs($adminBase)->get(route('members.show', $memberRecord))
             ->assertOk()
             ->assertSee('Akun Login Member')
             ->assertSee('Ubah Kata Sandi Member');
 
-        $this->actingAs($owner)->patch(route('member-accounts.password', $memberUser), [
+        $this->actingAs($adminBase)->patch(route('member-accounts.password', $memberUser), [
             'redirect_to' => 'member',
             'password' => 'daridetail99',
             'password_confirmation' => 'daridetail99',
@@ -186,9 +186,9 @@ class MemberAccountApprovalTest extends TestCase
         ])->assertNotFound();
     }
 
-    public function test_member_self_registration_auto_creates_pending_member_and_owner_approves_in_one_click(): void
+    public function test_member_self_registration_auto_creates_pending_member_and_admin_base_approves_in_one_click(): void
     {
-        $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
+        $adminBase = User::factory()->create(['role_id' => $this->adminBaseRole->id, 'is_active' => true]);
 
         $this->post('/register', [
             'name' => 'Dapur Ibu Lina',
@@ -207,13 +207,13 @@ class MemberAccountApprovalTest extends TestCase
         $this->assertFalse($user->member->is_active);
 
         // Di halaman Anggota, mitra muncul sebagai menunggu persetujuan
-        $this->actingAs($owner)->get(route('members.index'))
+        $this->actingAs($adminBase)->get(route('members.index'))
             ->assertOk()
             ->assertSee('Dapur Ibu Lina')
             ->assertSee('Menunggu Persetujuan');
 
         // 1 klik Setujui dari halaman Anggota
-        $this->actingAs($owner)->post(route('members.approve', $user->member))
+        $this->actingAs($adminBase)->post(route('members.approve', $user->member))
             ->assertRedirect(route('members.index'));
 
         $this->assertTrue($user->member->fresh()->is_active);

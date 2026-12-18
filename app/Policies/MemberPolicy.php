@@ -39,7 +39,7 @@ class MemberPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -47,7 +47,7 @@ class MemberPolicy
      */
     public function update(User $user, Member $member): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -55,6 +55,6 @@ class MemberPolicy
      */
     public function delete(User $user, Member $member): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 }

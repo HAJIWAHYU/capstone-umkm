@@ -47,7 +47,7 @@ class ConsignmentPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isOwner() || $user->isAdminBase() || $user->canRecordDirectConsignment();
+        return $user->isAdminBase() || $user->canRecordDirectConsignment();
     }
 
     /**
@@ -55,7 +55,7 @@ class ConsignmentPolicy
      */
     public function update(User $user, Consignment $consignment): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -63,6 +63,6 @@ class ConsignmentPolicy
      */
     public function delete(User $user, Consignment $consignment): bool
     {
-        return $user->isOwner();
+        return $user->isAdminBase();
     }
 }

@@ -6,9 +6,11 @@
                 <a href="{{ route('payments.index') }}" class="btn-secondary">
                     <x-icon name="document" /> {{ __('Riwayat Transfer') }}
                 </a>
-                <a href="{{ route('payments.create') }}" class="btn-primary">
-                    <x-icon name="banknotes" /> {{ __('Bayar Sekaligus (Batch)') }}
-                </a>
+                @can('create', App\Models\Payment::class)
+                    <a href="{{ route('payments.create') }}" class="btn-primary">
+                        <x-icon name="banknotes" /> {{ __('Bayar Sekaligus (Batch)') }}
+                    </a>
+                @endcan
             </x-slot>
         </x-page-header>
     </x-slot>
@@ -125,9 +127,11 @@
                                     <a href="{{ route('member-daily-earnings.show', $earning) }}" class="btn-ghost btn-sm" title="{{ __('Lihat Detail') }}">
                                         {{ __('Rincian') }}
                                     </a>
-                                    <a href="{{ route('payments.create', ['member_id' => $earning->member_id, 'earning_ids' => [$earning->id]]) }}" class="btn-primary btn-sm" title="{{ __('Cairkan Tagihan Ini') }}">
-                                        {{ __('Bayar') }}
-                                    </a>
+                                    @can('create', App\Models\Payment::class)
+                                        <a href="{{ route('payments.create', ['member_id' => $earning->member_id, 'earning_ids' => [$earning->id]]) }}" class="btn-primary btn-sm" title="{{ __('Cairkan Tagihan Ini') }}">
+                                            {{ __('Bayar') }}
+                                        </a>
+                                    @endcan
                                 </div>
                             </td>
                         </tr>

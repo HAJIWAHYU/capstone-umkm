@@ -54,9 +54,11 @@ class DashboardController extends Controller
         $endDateStr = $endDate->toDateString();
 
         // KPI Periode: Omzet, Fee UMKM, Total Qty Terjual
-        $summary = static fn ($from, $to) => DailySaleDetail::query()
+        // Read aggregate aliases directly, bypassing DailySaleDetail's per-row fee accessor.
+        $summary = static fn ($from, $until) => DailySaleDetail::query()->toBase()
             ->join('daily_sales', 'daily_sales.id', '=', 'daily_sales_details.daily_sales_id')
-            ->whereBetween('daily_sales.sale_date', [$from, $to])
+            ->where('daily_sales.sale_date', '>=', $from)
+            ->where('daily_sales.sale_date', '<', $until)
             ->selectRaw('
                 COALESCE(SUM(daily_sales_details.normal_qty + daily_sales_details.promo_qty), 0) as total_qty,
                 COALESCE(SUM((daily_sales_details.normal_qty * daily_sales_details.normal_selling_price_snapshot) + (daily_sales_details.promo_qty * daily_sales_details.promo_selling_price_snapshot)), 0) as total_revenue,
@@ -64,11 +66,12 @@ class DashboardController extends Controller
             ')
             ->first();
 
-        $salesSummary = $summary($startDateStr, $endDateStr);
+        $until = $endDate->copy()->addDay()->toDateString();
+        $salesSummary = $summary($startDateStr, $until);
         $days = (int) $startDate->diffInDays($endDate->copy()->startOfDay()) + 1;
         $previous = $summary(
             $startDate->copy()->subDays($days)->toDateString(),
-            $startDate->copy()->subDay()->toDateString()
+            $startDateStr
         );
         $growth = [];
         foreach (['total_revenue', 'total_owner_fee', 'total_qty'] as $metric) {
@@ -97,7 +100,8 @@ class DashboardController extends Controller
         // Chart 1: Tren Penjualan & Fee UMKM Harian
         $dailyTrendRows = DailySaleDetail::query()
             ->join('daily_sales', 'daily_sales.id', '=', 'daily_sales_details.daily_sales_id')
-            ->whereBetween('daily_sales.sale_date', [$startDateStr, $endDateStr])
+            ->where('daily_sales.sale_date', '>=', $startDateStr)
+            ->where('daily_sales.sale_date', '<', $until)
             ->groupBy('daily_sales.sale_date')
             ->orderBy('daily_sales.sale_date')
             ->selectRaw('
@@ -124,7 +128,8 @@ class DashboardController extends Controller
         $lapakRows = DailySaleDetail::query()
             ->join('daily_sales', 'daily_sales.id', '=', 'daily_sales_details.daily_sales_id')
             ->join('lapaks', 'lapaks.id', '=', 'daily_sales.lapak_id')
-            ->whereBetween('daily_sales.sale_date', [$startDateStr, $endDateStr])
+            ->where('daily_sales.sale_date', '>=', $startDateStr)
+            ->where('daily_sales.sale_date', '<', $until)
             ->groupBy('lapaks.id', 'lapaks.lapak_name')
             ->orderByDesc(DB::raw('SUM((daily_sales_details.normal_qty * daily_sales_details.normal_selling_price_snapshot) + (daily_sales_details.promo_qty * daily_sales_details.promo_selling_price_snapshot))'))
             ->selectRaw('
@@ -139,7 +144,8 @@ class DashboardController extends Controller
             ->join('daily_sales', 'daily_sales.id', '=', 'daily_sales_details.daily_sales_id')
             ->join('consignment_details', 'consignment_details.id', '=', 'daily_sales_details.consignment_detail_id')
             ->join('products', 'products.id', '=', 'consignment_details.product_id')
-            ->whereBetween('daily_sales.sale_date', [$startDateStr, $endDateStr])
+            ->where('daily_sales.sale_date', '>=', $startDateStr)
+            ->where('daily_sales.sale_date', '<', $until)
             ->groupBy('products.id', 'products.product_code', 'products.product_name')
             ->orderByDesc(DB::raw('SUM(daily_sales_details.normal_qty + daily_sales_details.promo_qty)'))
             ->orderBy('products.id')

@@ -91,8 +91,6 @@
                         <th>{{ __('Produk') }}</th>
                         <th class="text-right">{{ __('Normal') }}</th>
                         <th class="text-right">{{ __('Promo') }}</th>
-                        <th class="text-right">{{ __('Retur') }}</th>
-                        <th class="text-right">{{ __('Sisa Stok') }}</th>
                         <th class="text-right">{{ __('Hak Mitra') }}</th>
                         <th class="text-right">{{ __('Fee UMKM') }}</th>
                         <th class="text-right">{{ __('Total Omzet') }}</th>
@@ -142,30 +140,6 @@
                             </td>
 
                             <td class="money text-right">
-                                @php $returned = (int) ($detail->returned_qty ?? 0); @endphp
-                                @if($returned > 0)
-                                    <span class="font-medium text-rose-600">{{ number_format($returned, 0, ',', '.') }} pcs</span>
-                                @else
-                                    <span class="text-gray-300">-</span>
-                                @endif
-                            </td>
-
-                            <td class="money text-right">
-                                @php
-                                    $remaining = (int) ($detail->remaining_stock ?? 0);
-                                    $initial = (int) ($detail->initial_stock ?? 0);
-                                @endphp
-                                @if($remaining > 0)
-                                    <span class="badge-warning">{{ number_format($remaining, 0, ',', '.') }} pcs</span>
-                                @else
-                                    <span class="badge-success">{{ __('Habis (0)') }}</span>
-                                @endif
-                                @if($initial > 0)
-                                    <div class="mt-0.5 text-xs text-gray-500">{{ __('dari :init pcs', ['init' => number_format($initial, 0, ',', '.')]) }}</div>
-                                @endif
-                            </td>
-
-                            <td class="money text-right">
                                 Rp{{ number_format($itemSubtotalMember, 0, ',', '.') }}
                             </td>
                             <td class="money text-right">
@@ -179,7 +153,7 @@
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td colspan="6" class="text-right">{{ __('Total') }}</td>
+                        <td colspan="4" class="text-right">{{ __('Total') }}</td>
                         <td class="money text-right">Rp{{ number_format($totalMember, 0, ',', '.') }}</td>
                         <td class="money text-right">Rp{{ number_format($totalOwnerFee, 0, ',', '.') }}</td>
                         <td class="money text-right text-brand-700">Rp{{ number_format($totalSelling, 0, ',', '.') }}</td>
@@ -189,11 +163,42 @@
         </div>
     </x-card>
 
+    <x-card :title="__('Sisa Stok per Produk')"
+            :description="__('Stok awal mencakup titipan hari ini. Retur hari ini dikurangi setelah promo. Semua angka dalam pcs.')"
+            :padding="false">
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Produk</th>
+                        <th class="text-right">Stok awal</th>
+                        <th class="text-right">Sisa setelah normal</th>
+                        <th class="text-right">Sisa setelah promo</th>
+                        <th class="text-right">Retur</th>
+                        <th class="text-right">Stok akhir</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($balances as $row)
+                        <tr>
+                            <td>{{ $row['product']->product_name }}
+                                <div class="text-xs text-gray-500">{{ $row['product']->product_code }}</div>
+                            </td>
+                            @foreach (['start', 'normal', 'promo', 'returned', 'end'] as $key)
+                                <td class="money text-right">{{ number_format($row[$key], 0, ',', '.') }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </x-card>
+
     {{-- Pendapatan member --}}
     <x-card :title="__('Pendapatan mitra member')"
             :description="__('Pendapatan kotor dikurangi ongkos kirim lapak = pendapatan bersih member.')"
             :padding="false">
-        @if(Auth::user()->isOwner() || Auth::user()->isAdminBase())
+        @can('create', App\Models\MemberDailyEarning::class)
             <x-slot name="actions">
                 <form method="POST" action="{{ route('daily-sales.generate-earnings', $dailySale) }}">
                     @csrf
@@ -202,7 +207,7 @@
                     </button>
                 </form>
             </x-slot>
-        @endif
+        @endcan
 
         @if($dailySale->memberDailyEarnings->isNotEmpty())
             <div class="table-wrap">
@@ -257,7 +262,7 @@
         @else
             <x-empty-state icon="wallet"
                            title="{{ __('Pendapatan member belum dihitung') }}"
-                           :description="(Auth::user()->isOwner() || Auth::user()->isAdminBase()) ? __('Klik tombol “Hitung / Perbarui Pendapatan Member” di atas untuk memproses.') : __('Pendapatan member untuk penjualan ini belum dihitung oleh sistem.')" />
+                           :description="Auth::user()->can('create', App\Models\MemberDailyEarning::class) ? __('Klik tombol “Hitung / Perbarui Pendapatan Member” di atas untuk memproses.') : __('Pendapatan member untuk penjualan ini belum dihitung oleh sistem.')" />
         @endif
     </x-card>
 </x-app-layout>

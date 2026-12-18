@@ -17,7 +17,6 @@ class DirectLapakConsignmentTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected Role $ownerRole;
     protected Role $adminBaseRole;
     protected Role $adminLapakRole;
     protected Lapak $lapakMegaasri;
@@ -31,7 +30,6 @@ class DirectLapakConsignmentTest extends TestCase
 
         $this->seed(RoleSeeder::class);
 
-        $this->ownerRole = Role::where('name', Role::OWNER)->firstOrFail();
         $this->adminBaseRole = Role::where('name', Role::ADMIN_BASE)->firstOrFail();
         $this->adminLapakRole = Role::where('name', Role::ADMIN_LAPAK)->firstOrFail();
 
@@ -184,11 +182,11 @@ class DirectLapakConsignmentTest extends TestCase
         ])->assertForbidden();
     }
 
-    public function test_owner_can_toggle_direct_consignment_setting_on_lapak(): void
+    public function test_admin_base_can_toggle_direct_consignment_setting_on_lapak(): void
     {
-        $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
+        $adminBase = User::factory()->create(['role_id' => $this->adminBaseRole->id, 'is_active' => true]);
 
-        $this->actingAs($owner)->put(route('lapaks.update', $this->lapakPusatCabang), [
+        $this->actingAs($adminBase)->put(route('lapaks.update', $this->lapakPusatCabang), [
             'lapak_name' => $this->lapakPusatCabang->lapak_name,
             'address' => $this->lapakPusatCabang->address,
             'use_shipping' => '1',

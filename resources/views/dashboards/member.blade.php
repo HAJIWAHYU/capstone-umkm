@@ -15,7 +15,7 @@
         @if(! $member->is_active)
             <x-alert type="warning"
                      :title="__('Menunggu Persetujuan Pengelola')"
-                     :message="__('Pendaftaran Anda (:code) sudah diterima. Mohon tunggu persetujuan dari Owner atau Admin Base sebelum dapat menitipkan produk.', ['code' => $member->member_code])" />
+                     :message="__('Pendaftaran Anda (:code) sudah diterima. Mohon tunggu persetujuan dari Admin Base sebelum dapat menitipkan produk.', ['code' => $member->member_code])" />
         @endif
 
         <x-card :title="__('Data Keanggotaan')" :description="$member->is_active ? __('Terdaftar resmi sebagai mitra UMKM.') : __('Menunggu persetujuan pengelola UMKM.')">

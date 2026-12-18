@@ -30,17 +30,16 @@ class ShippingTariffManagementTest extends TestCase
         $this->memberRole = Role::where('name', Role::MEMBER)->firstOrFail();
     }
 
-    public function test_owner_and_admin_base_can_manage_shipping_tariffs(): void
+    public function test_admin_base_can_manage_shipping_tariffs(): void
     {
-        $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
         $adminBase = User::factory()->create(['role_id' => $this->adminBaseRole->id, 'is_active' => true]);
 
-        $this->actingAs($owner)->get(route('shipping-tariffs.index'))
+        $this->actingAs($adminBase)->get(route('shipping-tariffs.index'))
             ->assertOk()
             ->assertSee('Aturan Ongkir Lapak');
 
         // Tambah tarif 1-10 pcs
-        $this->actingAs($owner)->post(route('shipping-tariffs.store'), [
+        $this->actingAs($adminBase)->post(route('shipping-tariffs.store'), [
             'min_qty' => 1,
             'max_qty' => 10,
             'shipping_fee' => 5000,
@@ -63,7 +62,7 @@ class ShippingTariffManagementTest extends TestCase
         $this->assertEquals(6000.0, (float) $tariff->shipping_fee);
 
         // Hapus tarif yang belum dipakai
-        $this->actingAs($owner)->delete(route('shipping-tariffs.destroy', $tariff))
+        $this->actingAs($adminBase)->delete(route('shipping-tariffs.destroy', $tariff))
             ->assertRedirect(route('shipping-tariffs.index'));
 
         $this->assertDatabaseMissing('shipping_tariffs', ['id' => $tariff->id]);
@@ -71,7 +70,7 @@ class ShippingTariffManagementTest extends TestCase
 
     public function test_overlapping_active_shipping_tariffs_are_rejected(): void
     {
-        $owner = User::factory()->create(['role_id' => $this->ownerRole->id, 'is_active' => true]);
+        $adminBase = User::factory()->create(['role_id' => $this->adminBaseRole->id, 'is_active' => true]);
 
         ShippingTariff::create([
             'min_qty' => 1,
@@ -81,7 +80,7 @@ class ShippingTariffManagementTest extends TestCase
         ]);
 
         // Rentang 5-20 bertabrakan dengan 1-10
-        $this->actingAs($owner)->post(route('shipping-tariffs.store'), [
+        $this->actingAs($adminBase)->post(route('shipping-tariffs.store'), [
             'min_qty' => 5,
             'max_qty' => 20,
             'shipping_fee' => 10000,

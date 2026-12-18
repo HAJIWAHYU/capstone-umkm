@@ -214,6 +214,44 @@ class Phase61EndToEndIntegrationTest extends TestCase
         $this->stockService = app(StockService::class);
     }
 
+    public function test_daily_balances_and_owner_fee_follow_transaction_dates(): void
+    {
+        $today = now()->toDateString();
+        $yesterday = now()->subDay()->toDateString();
+        $lot = $this->consignmentService->recordConsignment($this->adminBaseUser, [
+            'member_id' => $this->memberA->id,
+            'consignment_date' => $yesterday,
+            'items' => [['product_id' => $this->productA1->id, 'lapak_id' => $this->lapakA->id, 'quantity' => 50]],
+        ])->details->first();
+        $sell = fn ($date, $normal, $promo) => $this->dailySaleService->recordDailySale($this->adminLapakUserA, [
+            'lapak_id' => $this->lapakA->id, 'sale_date' => $date,
+            'items' => [[
+                'consignment_detail_id' => $lot->id, 'normal_qty' => $normal, 'promo_qty' => $promo,
+                'promo_rule_id' => $promo ? $this->promoRule->id : null,
+            ]],
+        ]);
+        $first = $sell($yesterday, 15, 0);
+        $last = $sell($today, 2, 0);
+        $sell($yesterday, 0, 5);
+        $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, $yesterday, [
+            ['consignment_detail_id' => $lot->id, 'quantity' => 8],
+        ]);
+        $this->assertDatabaseHas('daily_sales_details', [
+            'daily_sales_id' => $first->id, 'stock_after_normal' => 35, 'stock_after_promo' => 30,
+        ]);
+        $this->assertDatabaseHas('daily_sales_details', [
+            'daily_sales_id' => $last->id, 'stock_after_normal' => 20, 'stock_after_promo' => 20,
+        ]);
+        $page = $this->actingAs($this->memberUserA)->get(route('daily-sales.show', $first))
+            ->assertOk()->assertSee('Sisa setelah promo');
+        $row = $page->viewData('balances')->first();
+        $this->assertSame([50, 35, 30, 8, 22], array_values(array_diff_key($row, ['product' => true])));
+        $this->get(route('daily-sales.index'))->assertOk()->assertSee('Sisa setelah normal');
+        $owner = $this->actingAs($this->ownerUser)->get(route('owner.dashboard', ['period' => '7d']))->assertOk();
+        $this->assertEquals(107500, $owner->viewData('kpis')['total_owner_fee']);
+        $this->assertEquals(107500, array_sum($owner->viewData('charts')['trend']['owner_fees']));
+    }
+
     /**
      * Skenario 1: Complete End-to-End Happy Path
      * Alur: Member -> Titipan Konsinyasi -> Penjualan (Normal + Promo) -> Stock Check ->
@@ -282,7 +320,7 @@ class Phase61EndToEndIntegrationTest extends TestCase
         $this->assertEquals('380000.00', $earning->net_earning);
         $this->assertEquals(MemberDailyEarning::STATUS_BELUM_DIBAYAR, $earning->payment_status);
 
-        // 4. Admin Lapak mengajukan retur untuk 8 pcs barang sisa/rusak
+        // 4. Karyawan mencatat retur untuk 8 pcs barang sisa/rusak
         $productReturn = $this->returnService->createReturn(
             $this->lapakA->id,
             $this->adminLapakUserA,
@@ -296,29 +334,7 @@ class Phase61EndToEndIntegrationTest extends TestCase
             ]
         );
 
-        $this->assertEquals(ProductReturn::STATUS_DIAJUKAN_LAPAK, $productReturn->status);
-        // Sisa stok langsung terpotong 8: 30 - 8 = 22
-        $this->assertEquals(22, $this->stockService->getAvailableStock($consignmentDetail));
-
-        // 5. Admin Base menerima barang retur di Gudang Base (status DITERIMA_BASE)
-        $this->returnService->updateStatus(
-            $productReturn->id,
-            ProductReturn::STATUS_DITERIMA_BASE,
-            'Barang fisik tiba di Base dan lolos verifikasi awal',
-            $this->adminBaseUser
-        );
-        $this->assertEquals(ProductReturn::STATUS_DITERIMA_BASE, $productReturn->fresh()->status);
-        // Stok tetap 22 (tidak ada double deduction!)
-        $this->assertEquals(22, $this->stockService->getAvailableStock($consignmentDetail));
-
-        // 6. Admin Base menyelesaikan retur (status SELESAI)
-        $this->returnService->updateStatus(
-            $productReturn->id,
-            ProductReturn::STATUS_SELESAI,
-            'Pemeriksaan selesai penuh',
-            $this->adminBaseUser
-        );
-        $this->assertEquals(ProductReturn::STATUS_SELESAI, $productReturn->fresh()->status);
+        $this->assertEquals(ProductReturn::STATUS_SELESAI, $productReturn->status);
         $this->assertEquals(22, $this->stockService->getAvailableStock($consignmentDetail));
 
         // Verifikasi: Penjualan harian dan snapshot tidak berubah sama sekali akibat retur
@@ -328,9 +344,9 @@ class Phase61EndToEndIntegrationTest extends TestCase
         $this->assertEquals('20000.00', $freshSaleDetail->normal_member_price_snapshot);
         $this->assertEquals('18000.00', $freshSaleDetail->promo_member_price_snapshot);
 
-        // 7. Owner memproses pembayaran penuh atas pendapatan Ibu Siti
+        // 5. Admin Base mencatat pembayaran penuh atas pendapatan Ibu Siti
         $payment = $this->paymentService->processPayment(
-            $this->ownerUser->id,
+            $this->adminBaseUser->id,
             $this->memberA->id,
             [$earning->id],
             $today,
@@ -347,7 +363,7 @@ class Phase61EndToEndIntegrationTest extends TestCase
             'amount_paid' => '380000.00',
         ]);
 
-        // 8. Immutability Verification:
+        // 6. Immutability Verification:
         //    a. Earning yang sudah dibayar tidak bisa dimutasi secara langsung
         try {
             $earning->fresh()->update(['net_earning' => 500000.00]);
@@ -389,9 +405,18 @@ class Phase61EndToEndIntegrationTest extends TestCase
         // Sisa stok = 5
         $this->assertEquals(5, $this->stockService->getAvailableStock($detail));
 
-        // Ajukan retur 5 pcs
-        $retur = $this->returnService->createReturn($this->lapakA->id, $this->adminLapakUserA, $today, [
-            ['consignment_detail_id' => $detail->id, 'quantity' => 5, 'reason' => 'Sisa produk'],
+        // Retur dari alur lama yang masih memungkinkan pembatalan.
+        $retur = ProductReturn::create([
+            'return_number' => 'RET-LAMA',
+            'return_date' => $today,
+            'lapak_id' => $this->lapakA->id,
+            'recorded_by_user_id' => $this->adminLapakUserA->id,
+            'status' => ProductReturn::STATUS_DIAJUKAN_LAPAK,
+        ]);
+        $retur->details()->create([
+            'consignment_detail_id' => $detail->id,
+            'quantity' => 5,
+            'reason' => 'Sisa produk',
         ]);
 
         // Sisa stok sekarang 0

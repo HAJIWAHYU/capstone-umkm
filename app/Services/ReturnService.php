@@ -22,10 +22,10 @@ class ReturnService
     ) {}
 
     /**
-     * Membuat pengajuan retur produk baru dari lapak ke Base secara atomik dengan locking.
+     * Mencatat retur selesai secara atomik dan memeriksa ketersediaan stok.
      *
      * @param  int  $lapakId
-     * @param  User|int  $user  User pengaju (Admin Lapak / Owner / Admin Base)
+     * @param  User|int  $user  Petugas pencatat (Karyawan atau Admin Base)
      * @param  string  $returnDate
      * @param  array<int, array{consignment_detail_id: int, quantity: int, reason: string}>  $items
      * @param  string|null  $notes
@@ -48,7 +48,7 @@ class ReturnService
         // 1. Validasi Otorisasi Pengguna jika instance User diberikan
         if ($user instanceof User) {
             if ($user->isMember()) {
-                throw new AuthorizationException('Mitra Member tidak memiliki wewenang untuk mengajukan retur barang operasional.');
+                throw new AuthorizationException('Mitra Member tidak memiliki wewenang untuk mencatat retur barang.');
             }
 
             if ($user->isAdminLapak()) {
@@ -57,8 +57,8 @@ class ReturnService
                         "Anda tidak memiliki penugasan aktif pada lapak ini untuk tanggal {$returnDateStr}."
                     );
                 }
-            } elseif (! $user->isOwner() && ! $user->isAdminBase()) {
-                throw new AuthorizationException('Peran Anda tidak diizinkan untuk mengajukan retur barang.');
+            } elseif (! $user->isAdminBase()) {
+                throw new AuthorizationException('Peran Anda tidak diizinkan untuk mencatat retur barang.');
             }
         }
 
@@ -77,10 +77,10 @@ class ReturnService
             throw new InvalidArgumentException("Daftar barang retur tidak boleh kosong.");
         }
 
-        // Cegah duplikasi consignment_detail_id dalam satu pengajuan retur
+        // Cegah duplikasi consignment_detail_id dalam satu retur.
         $detailIds = array_column($items, 'consignment_detail_id');
         if (count($detailIds) !== count(array_unique($detailIds))) {
-            throw new InvalidArgumentException("Terdapat duplikasi barang konsinyasi dalam satu formulir pengajuan retur.");
+            throw new InvalidArgumentException("Terdapat duplikasi barang konsinyasi dalam satu formulir retur.");
         }
 
         // Validasi format kuantitas untuk setiap item
@@ -127,7 +127,7 @@ class ReturnService
                     throw new InvalidArgumentException("Detail konsinyasi pada item #{$itemIndex} (ID #{$detailId}) tidak ditemukan.");
                 }
 
-                // Invariant: Lapak alokasi konsinyasi harus sama persis dengan lapak pengajuan retur
+                // Lapak alokasi konsinyasi harus sama dengan lapak retur.
                 if ((int) $consignmentDetail->lapak_id !== (int) $lapak->id) {
                     throw new InvalidArgumentException(
                         "Lapak alokasi konsinyasi (#{$consignmentDetail->lapak_id}) tidak sesuai dengan lapak transaksi (#{$lapak->id})."
@@ -136,6 +136,9 @@ class ReturnService
 
                 // Validasi integritas produk dan kepemilikan member
                 $this->stockService->validateConsignmentIntegrity($consignmentDetail, $lapak->id);
+                if ($consignmentDetail->consignment->consignment_date->toDateString() > $returnDateStr) {
+                    throw new InvalidArgumentException('Tanggal transaksi mendahului tanggal titipan.');
+                }
 
                 // Validasi kecukupan sisa stok yang tersedia (setelah lock)
                 $this->stockService->assertStockAvailable($consignmentDetail, $quantity);
@@ -146,6 +149,8 @@ class ReturnService
                     'quantity' => $quantity,
                     'reason' => $item['reason'] ?? 'Produk tidak terjual/rusak',
                 ]);
+
+                $this->stockService->rebuildSaleBalances($detailId, $consignmentDetail->quantity);
             }
 
             return $productReturn->load([
@@ -157,7 +162,7 @@ class ReturnService
     }
 
     /**
-     * Mengubah status retur sesuai finite state machine yang ketat dan atomik.
+     * Menangani perubahan status untuk retur lama yang masih dalam proses.
      *
      * Transisi yang sah:
      * - DIAJUKAN_LAPAK -> DITERIMA_BASE
@@ -183,13 +188,13 @@ class ReturnService
 
             // 1. Otorisasi peran pengguna jika instance User disertakan
             if ($user !== null) {
-                if ($user->isMember()) {
-                    throw new AuthorizationException('Mitra Member tidak berwenang mengubah status retur operasional.');
+                if (! $user->isAdminBase() && ! $user->isAdminLapak()) {
+                    throw new AuthorizationException('Anda tidak berwenang mengubah status retur operasional.');
                 }
 
                 if (in_array($targetStatus, [ProductReturn::STATUS_DITERIMA_BASE, ProductReturn::STATUS_SELESAI], true)) {
-                    if (! $user->isOwner() && ! $user->isAdminBase()) {
-                        throw new AuthorizationException('Hanya Admin Base atau Owner yang berwenang menerima dan menyelesaikan retur.');
+                    if (! $user->isAdminBase()) {
+                        throw new AuthorizationException('Hanya Admin Base yang berwenang menerima dan menyelesaikan retur.');
                     }
                 } elseif ($targetStatus === ProductReturn::STATUS_DIBATALKAN) {
                     if ($user->isAdminLapak() && ! $user->hasActiveLapakAssignment($return->lapak_id, $return->return_date)) {
@@ -223,6 +228,13 @@ class ReturnService
             }
 
             $return->update($updateData);
+            if ($targetStatus === ProductReturn::STATUS_DIBATALKAN) {
+                $lots = ConsignmentDetail::whereIn('id', $return->details()->select('consignment_detail_id'))
+                    ->orderBy('id')->lockForUpdate()->get();
+                foreach ($lots as $lot) {
+                    $this->stockService->rebuildSaleBalances($lot->id, $lot->quantity);
+                }
+            }
 
             return $return->fresh([
                 'lapak',
@@ -233,15 +245,16 @@ class ReturnService
     }
 
     /**
-     * Mengambil alokasi barang konsinyasi di lapak tertentu yang memiliki sisa stok > 0 untuk diajukan retur.
+     * Mengambil alokasi barang konsinyasi yang memiliki stok tersedia untuk retur.
      *
      * @param  int  $lapakId
      * @return \Illuminate\Support\Collection<int, ConsignmentDetail>
      */
-    public function getAvailableConsignmentsForLapak(int $lapakId)
+    public function getAvailableConsignmentsForLapak(int $lapakId, ?string $date = null)
     {
         $details = ConsignmentDetail::with(['product.member', 'consignment'])
             ->where('lapak_id', $lapakId)
+            ->when($date, fn ($q) => $q->whereHas('consignment', fn ($c) => $c->whereDate('consignment_date', '<=', $date)))
             ->get();
 
         return $details->map(function ($detail) {

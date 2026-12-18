@@ -39,7 +39,7 @@ class LapakPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -47,7 +47,7 @@ class LapakPolicy
      */
     public function update(User $user, Lapak $lapak): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -55,7 +55,7 @@ class LapakPolicy
      */
     public function delete(User $user, Lapak $lapak): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 
     /**
@@ -63,6 +63,6 @@ class LapakPolicy
      */
     public function manageAdmins(User $user, Lapak $lapak): bool
     {
-        return $user->isOwner() || $user->isAdminBase();
+        return $user->isAdminBase();
     }
 }

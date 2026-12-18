@@ -6,11 +6,11 @@
     </x-slot>
 
     <div class="grid gap-4 sm:grid-cols-3">
-        <x-stat-card :label="__('Pengajuan Retur')" :value="number_format($returnCount, 0, ',', '.')" icon="return" />
+        <x-stat-card :label="__('Retur Tercatat')" :value="number_format($returnCount, 0, ',', '.')" icon="return" />
         <x-stat-card :label="__('Belum Selesai')" :value="number_format($pendingCount, 0, ',', '.')"
-                     :hint="__('Diajukan lapak atau sudah diterima Base.')" icon="clock" tone="warning" />
+                     :hint="__('Catatan sebelum retur baru langsung berstatus Selesai.')" icon="clock" tone="warning" />
         <x-stat-card :label="__('Jumlah Barang Retur')" :value="number_format($quantity, 0, ',', '.').' pcs'"
-                     :hint="__('Di luar pengajuan yang dibatalkan.')" icon="cube" />
+                     :hint="__('Di luar retur yang dibatalkan.')" icon="cube" />
     </div>
 
     <x-card :title="__('Status Retur')">

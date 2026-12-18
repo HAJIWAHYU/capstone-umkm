@@ -474,21 +474,37 @@ class DatabaseSchemaAndIntegrityTest extends TestCase
         $stockService->validateConsignmentIntegrity($detail, 999999);
     }
 
+    private function createLegacyReturn(string $status = ProductReturn::STATUS_DIAJUKAN_LAPAK): ProductReturn
+    {
+        $setup = $this->createSampleConsignment(20);
+
+        return ProductReturn::create([
+            'return_number' => 'RET-LAMA',
+            'return_date' => '2026-10-28',
+            'lapak_id' => $setup['lapak']->id,
+            'recorded_by_user_id' => $setup['user']->id,
+            'status' => $status,
+        ]);
+    }
+
+    public function test_return_database_default_is_completed(): void
+    {
+        $setup = $this->createSampleConsignment(20);
+        $return = ProductReturn::create([
+            'return_number' => 'RET-DEFAULT',
+            'return_date' => '2026-10-28',
+            'lapak_id' => $setup['lapak']->id,
+            'recorded_by_user_id' => $setup['user']->id,
+        ]);
+
+        $this->assertSame(ProductReturn::STATUS_SELESAI, $return->fresh()->status);
+    }
+
     // 18. Return state machine: DIAJUKAN_LAPAK -> DITERIMA_BASE is allowed
     public function test_return_service_allows_diajukan_to_diterima_base(): void
     {
-        $setup = $this->createSampleConsignment(20);
-        $detail = $setup['detail'];
-        $lapak = $setup['lapak'];
-        $user = $setup['user'];
-
         $returnService = new ReturnService(new StockService());
-        $ret = $returnService->createReturn(
-            $lapak->id,
-            $user->id,
-            '2026-10-28',
-            [['consignment_detail_id' => $detail->id, 'quantity' => 5, 'reason' => 'Kadaluarsa']]
-        );
+        $ret = $this->createLegacyReturn();
 
         $updated = $returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE);
         $this->assertEquals(ProductReturn::STATUS_DITERIMA_BASE, $updated->status);
@@ -497,18 +513,8 @@ class DatabaseSchemaAndIntegrityTest extends TestCase
     // 19. Return state machine: DIAJUKAN_LAPAK -> DIBATALKAN is allowed
     public function test_return_service_allows_diajukan_to_dibatalkan(): void
     {
-        $setup = $this->createSampleConsignment(20);
-        $detail = $setup['detail'];
-        $lapak = $setup['lapak'];
-        $user = $setup['user'];
-
         $returnService = new ReturnService(new StockService());
-        $ret = $returnService->createReturn(
-            $lapak->id,
-            $user->id,
-            '2026-10-28',
-            [['consignment_detail_id' => $detail->id, 'quantity' => 5, 'reason' => 'Salah input']]
-        );
+        $ret = $this->createLegacyReturn();
 
         $updated = $returnService->updateStatus($ret->id, ProductReturn::STATUS_DIBATALKAN);
         $this->assertEquals(ProductReturn::STATUS_DIBATALKAN, $updated->status);
@@ -517,18 +523,8 @@ class DatabaseSchemaAndIntegrityTest extends TestCase
     // 20. Return state machine: DITERIMA_BASE -> SELESAI is allowed
     public function test_return_service_allows_diterima_base_to_selesai(): void
     {
-        $setup = $this->createSampleConsignment(20);
-        $detail = $setup['detail'];
-        $lapak = $setup['lapak'];
-        $user = $setup['user'];
-
         $returnService = new ReturnService(new StockService());
-        $ret = $returnService->createReturn(
-            $lapak->id,
-            $user->id,
-            '2026-10-28',
-            [['consignment_detail_id' => $detail->id, 'quantity' => 5, 'reason' => 'Rusak']]
-        );
+        $ret = $this->createLegacyReturn();
 
         $returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE);
         $finished = $returnService->updateStatus($ret->id, ProductReturn::STATUS_SELESAI);
@@ -539,18 +535,8 @@ class DatabaseSchemaAndIntegrityTest extends TestCase
     // 21. Return state machine: DITERIMA_BASE -> DIBATALKAN is strictly forbidden
     public function test_return_service_rejects_diterima_base_to_dibatalkan(): void
     {
-        $setup = $this->createSampleConsignment(20);
-        $detail = $setup['detail'];
-        $lapak = $setup['lapak'];
-        $user = $setup['user'];
-
         $returnService = new ReturnService(new StockService());
-        $ret = $returnService->createReturn(
-            $lapak->id,
-            $user->id,
-            '2026-10-28',
-            [['consignment_detail_id' => $detail->id, 'quantity' => 5, 'reason' => 'Rusak']]
-        );
+        $ret = $this->createLegacyReturn();
 
         $returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE);
 
@@ -561,21 +547,8 @@ class DatabaseSchemaAndIntegrityTest extends TestCase
     // 22. Return state machine: SELESAI cannot transition further
     public function test_return_service_rejects_transition_from_terminal_states(): void
     {
-        $setup = $this->createSampleConsignment(20);
-        $detail = $setup['detail'];
-        $lapak = $setup['lapak'];
-        $user = $setup['user'];
-
         $returnService = new ReturnService(new StockService());
-        $ret = $returnService->createReturn(
-            $lapak->id,
-            $user->id,
-            '2026-10-28',
-            [['consignment_detail_id' => $detail->id, 'quantity' => 5, 'reason' => 'Rusak']]
-        );
-
-        $returnService->updateStatus($ret->id, ProductReturn::STATUS_DITERIMA_BASE);
-        $returnService->updateStatus($ret->id, ProductReturn::STATUS_SELESAI);
+        $ret = $this->createLegacyReturn(ProductReturn::STATUS_SELESAI);
 
         $this->expectException(IllegalReturnStatusException::class);
         $returnService->updateStatus($ret->id, ProductReturn::STATUS_DIBATALKAN);
